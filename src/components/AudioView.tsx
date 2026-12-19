@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronDown,
@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { useLocalAudioActions } from '../audio/LocalAudioProvider';
 import { FEELING_FACTOR_MAP, getAllTopics, getTopicMeta } from '../data/rulesAndMilestones';
 import { useFeedback } from '../feedback/FeedbackProvider';
 import {
@@ -98,6 +99,7 @@ export function AudioView({
   onFocusHandled,
 }: AudioViewProps) {
   const { notify } = useFeedback();
+  const { getActiveTrackId } = useLocalAudioActions();
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [stageFilter, setStageFilter] = useState<'all' | Stage>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export function AudioView({
   const [localQuery, setLocalQuery] = useState('');
   const [onlyPaired, setOnlyPaired] = useState(false);
   const [expandedLocalGroups, setExpandedLocalGroups] = useState<Set<string> | null>(null);
+  const didInitialSelectRef = useRef(false);
   const { status: manifestStatus, manifest } = useLibraryManifest();
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
@@ -207,6 +210,23 @@ export function AudioView({
       setSelectedLocalId(filteredLocalTracks[0].id);
     }
   }, [filteredLocalTracks, selectedLocalId]);
+
+  // 初次进入有声清单：已有全局本地音频（播放中/暂停）时自动切到内置分段并选中该曲目；有聚焦目标时让位
+  useEffect(() => {
+    if (didInitialSelectRef.current) return;
+    if (focusTarget) {
+      didInitialSelectRef.current = true;
+      return;
+    }
+    if (manifestStatus === 'loading') return;
+    didInitialSelectRef.current = true;
+    const activeId = getActiveTrackId();
+    if (!activeId || !localTracks.some((track) => track.id === activeId)) return;
+    setAudioSourceTab('local');
+    setLocalQuery('');
+    setOnlyPaired(false);
+    setSelectedLocalId(activeId);
+  }, [focusTarget, manifestStatus, localTracks, getActiveTrackId]);
 
   // 从首页 / 命令面板携带目标进入：定位分段、选中目标并滚动到卡片
   useEffect(() => {

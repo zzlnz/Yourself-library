@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
+import { useLocalAudioActions } from '../audio/LocalAudioProvider';
 import { FeedbackViewport, useFeedbackHost } from '../feedback/FeedbackProvider';
 import {
   getBookAudioTrack,
@@ -79,6 +80,7 @@ export function BookReader({
   const rootRef = useRef<HTMLDivElement>(null);
   const feedbackHostId = useId();
   useFeedbackHost(feedbackHostId);
+  const { pause: pauseLocalAudio, resetSession: resetLocalAudioSession } = useLocalAudioActions();
 
   // 最新 props 穿线（计时/结算回调中读取，避免闭包陈旧）
   const bookRef = useRef(book);
@@ -124,10 +126,9 @@ export function BookReader({
     const dialog = dialogRef.current;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    // 进入阅读器时先暂停有声清单里可能仍在播放的内置音频，避免与阅读器播放器混淆
-    document.querySelectorAll<HTMLAudioElement>('audio[data-lexiscope-local-audio="true"]').forEach((el) => {
-      if (!el.paused) el.pause();
-    });
+    // 进入阅读器时暂停有声清单里可能仍在播放的本地音频，并重置全局会话计数（阅读器内由退出结算计时）
+    pauseLocalAudio();
+    resetLocalAudioSession();
     if (dialog && !dialog.open) {
       try {
         dialog.showModal();
@@ -137,6 +138,7 @@ export function BookReader({
     }
     return () => {
       document.body.style.overflow = prevOverflow;
+      resetLocalAudioSession();
       if (dialog?.open) {
         try {
           dialog.close();
@@ -145,7 +147,7 @@ export function BookReader({
         }
       }
     };
-  }, []);
+  }, [pauseLocalAudio, resetLocalAudioSession]);
 
   // 加载 PDF 字节并打开文档
   useEffect(() => {

@@ -1,20 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { AlertCircle, Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
-import { toLibraryAssetUrl, type LibraryAudioTrack } from '../lib/libraryManifest';
+import { useLocalAudio } from '../audio/LocalAudioProvider';
+import type { LibraryAudioTrack } from '../lib/libraryManifest';
 import { formatDurationClock } from '../lib/readerSession';
-
-const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
-const RATE_STORAGE_KEY = 'lexiscope:audio-rate';
-
-function loadStoredRate(): number {
-  try {
-    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(RATE_STORAGE_KEY) : null;
-    const value = raw ? Number(raw) : 1;
-    return (PLAYBACK_RATES as readonly number[]).includes(value) ? value : 1;
-  } catch {
-    return 1;
-  }
-}
 
 interface LocalAudioPlayerProps {
   track: LibraryAudioTrack;
@@ -31,7 +19,7 @@ interface LocalAudioPlayerProps {
 }
 
 /**
- * 内置音频播放器（原生 <audio> + 自定义控件）：
+ * 内置音频播放器（绑定全局 LocalAudioProvider，不再自行挂载 <audio>）：
  * 播放/暂停、拖动进度、±15 秒、0.75–1.5 倍速（跨会话记忆），
  * 同时服务阅读器配套音频与「有声清单 → 内置音频」。
  */
@@ -43,148 +31,83 @@ export function LocalAudioPlayer({
   pauseSignal = 0,
   onFinishSession,
 }: LocalAudioPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isBuffering, setIsBuffering] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(track.durationSec ?? 0);
-  const [rate, setRate] = useState<number>(() => loadStoredRate());
-  const [error, setError] = useState<string | null>(null);
-  const [sessionSeconds, setSessionSeconds] = useState(0);
-  const [pageVisible, setPageVisible] = useState(() =>
-    typeof document === 'undefined' ? true : document.visibilityState === 'visible'
-  );
-  const lastTickRef = useRef<number | null>(null);
+  const audio = useLocalAudio();
+  const {
+    toggle,
+    seek: seekTo,
+    seekBy: seekByGlobal,
+    cycleRate,
+    resetSession,
+    pause: pauseGlobal,
+  } = audio;
 
-  const src = useMemo(() => toLibraryAssetUrl(track.file), [track.file]);
+  const isActive = audio.currentTrack?.id === track.id;
+  const isPlaying = isActive && audio.isPlaying;
+  const isBuffering = isActive && audio.isBuffering;
+  const currentTime = isActive ? audio.currentTime : 0;
+  const metadataDuration = track.durationSec ?? 0;
+  const duration = isActive ? (audio.duration > 0 ? audio.duration : metadataDuration) : metadataDuration;
+  const rate = audio.rate;
+  const error = isActive ? audio.error : null;
+  const sessionSeconds = isActive ? audio.sessionSeconds : 0;
+
   const isDark = tone === 'dark';
   const isLight = tone === 'light';
 
   const playingChangeRef = useRef(onPlayingChange);
   playingChangeRef.current = onPlayingChange;
 
+  const activeRef = useRef(isActive);
+  activeRef.current = isActive;
+  const pauseRef = useRef(pauseGlobal);
+  pauseRef.current = pauseGlobal;
+
+  // 仅在播放状态变化时通知父级（阅读器据此区分听力/阅读计时）
   useEffect(() => {
     playingChangeRef.current?.(isPlaying);
   }, [isPlaying]);
 
   useEffect(() => {
-    if (pauseSignal > 0) audioRef.current?.pause();
-  }, [pauseSignal]);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const onVisibility = () => setPageVisible(document.visibilityState === 'visible');
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    return () => {
+      playingChangeRef.current?.(false);
+    };
   }, []);
 
-  // 本次会话计时：仅累计实际播放且页面可见的时间
+  // 阅读器弹出结算面板等场景：信号递增时暂停正在播放的本曲目
   useEffect(() => {
-    if (!isPlaying || !pageVisible) {
-      lastTickRef.current = null;
-      return;
-    }
-    lastTickRef.current = Date.now();
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const previous = lastTickRef.current ?? now;
-      const deltaSeconds = Math.max(0, Math.min(5000, now - previous)) / 1000;
-      lastTickRef.current = now;
-      if (deltaSeconds > 0) setSessionSeconds((prev) => prev + deltaSeconds);
-    }, 500);
-    return () => {
-      window.clearInterval(timer);
-      lastTickRef.current = null;
-    };
-  }, [isPlaying, pageVisible, src, track.id]);
+    if (pauseSignal > 0 && activeRef.current) pauseRef.current();
+  }, [pauseSignal]);
+
+  const togglePlay = useCallback(() => {
+    toggle(track);
+  }, [toggle, track]);
+
+  const handleSeekBy = useCallback(
+    (deltaSec: number) => {
+      if (!isActive) return;
+      seekByGlobal(deltaSec);
+    },
+    [isActive, seekByGlobal]
+  );
+
+  const handleSeek = useCallback(
+    (value: number) => {
+      if (!isActive) return;
+      seekTo(value);
+    },
+    [isActive, seekTo]
+  );
+
+  const handleCycleRate = useCallback(() => {
+    cycleRate();
+  }, [cycleRate]);
 
   const handleFinishSession = useCallback(() => {
     if (!onFinishSession || sessionSeconds < 1) return;
     const minutes = Math.max(1, Math.round(sessionSeconds / 60));
     onFinishSession(minutes, Math.floor(sessionSeconds));
-    setSessionSeconds(0);
-  }, [onFinishSession, sessionSeconds]);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    return () => {
-      audio?.pause();
-      playingChangeRef.current?.(false);
-    };
-  }, []);
-
-  // 切换曲目时重置状态
-  useEffect(() => {
-    const audio = audioRef.current;
-    setCurrentTime(0);
-    setDuration(track.durationSec ?? 0);
-    setError(null);
-    setIsPlaying(false);
-    setIsBuffering(false);
-    setSessionSeconds(0);
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
-      audio.load();
-    }
-  }, [src, track.id, track.durationSec]);
-
-  // 应用倍速
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (audio) {
-      audio.playbackRate = rate;
-      audio.defaultPlaybackRate = rate;
-    }
-    try {
-      if (typeof window !== 'undefined') window.localStorage.setItem(RATE_STORAGE_KEY, String(rate));
-    } catch {
-      // 忽略存储上限或隐私模式
-    }
-  }, [rate, src]);
-
-  const togglePlay = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || error) return;
-    if (audio.paused) {
-      const promise = audio.play();
-      if (promise && typeof promise.catch === 'function') {
-        promise.catch(() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          setError('浏览器阻止了播放或音频不可用，请再点一次播放。');
-        });
-      }
-    } else {
-      audio.pause();
-    }
-  }, [error]);
-
-  const seekBy = useCallback(
-    (deltaSec: number) => {
-      const audio = audioRef.current;
-      if (!audio) return;
-      const max = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : duration;
-      const next = Math.max(0, Math.min(max || 0, audio.currentTime + deltaSec));
-      audio.currentTime = next;
-      setCurrentTime(next);
-    },
-    [duration]
-  );
-
-  const handleSeek = useCallback((value: number) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = value;
-    setCurrentTime(value);
-  }, []);
-
-  const cycleRate = useCallback(() => {
-    setRate((prev) => {
-      const idx = (PLAYBACK_RATES as readonly number[]).indexOf(prev);
-      return PLAYBACK_RATES[(idx + 1) % PLAYBACK_RATES.length];
-    });
-  }, []);
+    resetSession();
+  }, [onFinishSession, sessionSeconds, resetSession]);
 
   const subText = isDark ? 'rgba(247,244,234,0.72)' : isLight ? '#636366' : 'var(--text-secondary)';
   const faintText = isDark ? 'rgba(247,244,234,0.5)' : isLight ? '#8E8E93' : 'var(--text-tertiary)';
@@ -197,52 +120,6 @@ export function LocalAudioPlayer({
 
   return (
     <div className="w-full min-w-0">
-      <audio
-        ref={audioRef}
-        data-lexiscope-local-audio="true"
-        src={src}
-        preload="metadata"
-        onLoadedMetadata={(e) => {
-          const audio = e.currentTarget;
-          audio.playbackRate = rate;
-          if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
-          setError(null);
-        }}
-        onDurationChange={(e) => {
-          const audio = e.currentTarget;
-          if (Number.isFinite(audio.duration) && audio.duration > 0) setDuration(audio.duration);
-        }}
-        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-        onPlay={(e) => {
-          // 全局同一时刻只允许一个内置音频播放（避免阅读器/有声清单/移动端隐藏实例叠音）
-          const current = e.currentTarget;
-          document.querySelectorAll<HTMLAudioElement>('audio[data-lexiscope-local-audio="true"]').forEach((el) => {
-            if (el !== current && !el.paused) el.pause();
-          });
-          setIsPlaying(true);
-          setIsBuffering(false);
-          setError(null);
-        }}
-        onPlaying={() => setIsBuffering(false)}
-        onPause={() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-        }}
-        onWaiting={() => setIsBuffering(true)}
-        onEnded={() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          setCurrentTime(0);
-          const audio = audioRef.current;
-          if (audio) audio.currentTime = 0;
-        }}
-        onError={() => {
-          setIsPlaying(false);
-          setIsBuffering(false);
-          setError('音频加载失败，请确认已运行 npm run library:sync。');
-        }}
-      />
-
       {error ? (
         <div
           role="alert"
@@ -294,8 +171,9 @@ export function LocalAudioPlayer({
               step={1}
               value={Math.min(currentTime, Math.max(1, playableDuration))}
               onChange={(e) => handleSeek(Number(e.target.value))}
+              disabled={!isActive}
               aria-label="音频播放进度"
-              className="pdf-audio-range w-full"
+              className="pdf-audio-range w-full disabled:opacity-50"
               style={{
                 ['--audio-progress' as string]: `${progressPct}%`,
                 ['--audio-accent' as string]: accent,
@@ -311,27 +189,29 @@ export function LocalAudioPlayer({
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={() => seekBy(-15)}
+              onClick={() => handleSeekBy(-15)}
+              disabled={!isActive}
               aria-label="后退 15 秒"
               title="后退 15 秒"
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-75"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-75 disabled:cursor-default disabled:opacity-40"
               style={{ backgroundColor: chipBg, color: chipFg }}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => seekBy(15)}
+              onClick={() => handleSeekBy(15)}
+              disabled={!isActive}
               aria-label="前进 15 秒"
               title="前进 15 秒"
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-75"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-75 disabled:cursor-default disabled:opacity-40"
               style={{ backgroundColor: chipBg, color: chipFg }}
             >
               <RotateCw className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={cycleRate}
+              onClick={handleCycleRate}
               aria-label={`播放倍速 ${rate}x，点击切换`}
               title="切换播放倍速"
               className="h-7 min-w-[34px] shrink-0 cursor-pointer rounded-full px-2 text-[11px] font-mono-num font-semibold transition-opacity hover:opacity-75"
@@ -366,9 +246,10 @@ export function LocalAudioPlayer({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => seekBy(-15)}
+              onClick={() => handleSeekBy(-15)}
+              disabled={!isActive}
               aria-label="后退 15 秒"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-40"
               style={{ backgroundColor: chipBg, color: chipFg }}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -379,9 +260,10 @@ export function LocalAudioPlayer({
             </span>
             <button
               type="button"
-              onClick={() => seekBy(15)}
+              onClick={() => handleSeekBy(15)}
+              disabled={!isActive}
               aria-label="前进 15 秒"
-              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-40"
               style={{ backgroundColor: chipBg, color: chipFg }}
             >
               <RotateCw className="w-3.5 h-3.5" />
@@ -389,7 +271,7 @@ export function LocalAudioPlayer({
             </button>
             <button
               type="button"
-              onClick={cycleRate}
+              onClick={handleCycleRate}
               aria-label={`播放倍速 ${rate}x，点击切换`}
               title="切换播放倍速"
               className="h-9 shrink-0 cursor-pointer rounded-full px-3 text-[11px] font-mono-num font-semibold transition-opacity hover:opacity-80"
@@ -407,8 +289,9 @@ export function LocalAudioPlayer({
               step={1}
               value={Math.min(currentTime, Math.max(1, playableDuration))}
               onChange={(e) => handleSeek(Number(e.target.value))}
+              disabled={!isActive}
               aria-label="音频播放进度"
-              className="w-full h-1.5 cursor-pointer"
+              className="w-full h-1.5 cursor-pointer disabled:cursor-default disabled:opacity-50"
               style={{ accentColor: accent }}
             />
             <div className="flex items-center justify-between text-[11px] font-mono-num tabular-nums" style={{ color: subText }}>
@@ -416,7 +299,7 @@ export function LocalAudioPlayer({
               <span>
                 {isBuffering && isPlaying ? '缓冲中… · ' : ''}
                 {formatDurationClock(playableDuration)}
-                {progressPct >= 100 ? ' · 已播完' : ''}
+                {isActive && progressPct >= 100 ? ' · 已播完' : ''}
               </span>
             </div>
           </div>

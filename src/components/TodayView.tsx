@@ -10,9 +10,11 @@ import {
   Info,
   Layers,
   Pin,
+  Play,
   Sparkles,
   Undo2,
 } from 'lucide-react';
+import { useLocalAudioActions } from '../audio/LocalAudioProvider';
 import { FEELING_FACTOR_MAP, getTopicMeta, STAGE_META } from '../data/rulesAndMilestones';
 import { useFeedback } from '../feedback/FeedbackProvider';
 import { resolveBookPrimaryAction, resolveListeningTarget, type ListeningFocusTarget } from '../lib/bookActions';
@@ -232,6 +234,7 @@ export function TodayView({
   const todayKey = getLocalDateKey();
   const ability = getLanguageAbilitySnapshot(state);
   const { manifest: libraryManifest } = useLibraryManifest();
+  const { playTrack: playLocalAudio } = useLocalAudioActions();
   const activeReadingBooks = getActiveReadingBooks(state.books);
   const currentBook = activeReadingBooks[0] ?? null;
   const currentCompletedCount = currentBook ? getBookCompletedCount(currentBook) : 0;
@@ -258,6 +261,7 @@ export function TodayView({
     localAudioTracks,
     { estimatedLexile: ability.fvrTargetLexile, customTopics: state.customTopics }
   );
+  const pairedLocalTrack = listeningTarget?.tab === 'local' ? listeningTarget.track ?? null : null;
 
   const todayMinutes = getTodayMinutes(state.logs, todayKey);
   const goalStatus = computeDailyGoalStatus(
@@ -1043,6 +1047,17 @@ export function TodayView({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
             <div className="flex flex-wrap items-center gap-2">
+              {pairedLocalTrack && (
+                <button
+                  type="button"
+                  onClick={() => playLocalAudio(pairedLocalTrack)}
+                  className="min-h-[38px] px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95"
+                  style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>播放配套音频</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() =>
@@ -1052,7 +1067,11 @@ export function TodayView({
                   })
                 }
                 className="min-h-[38px] px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95"
-                style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
+                style={
+                  pairedLocalTrack
+                    ? { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
+                    : { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
+                }
               >
                 <Headphones className="w-3.5 h-3.5" />
                 <span>{listeningTarget.tab === 'local' ? '去听配套音频' : '去听有声'}</span>

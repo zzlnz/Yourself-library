@@ -359,6 +359,8 @@ export function PdfReaderShell({
   }, [effectiveViewMode, totalPages, coverAlone, currentPageIndex, scrollVisibleRange]);
 
   const handleVisibleRangeChange = useCallback((range: { first: number; last: number }) => {
+    // 分页模式的可见范围由当前页/对页组同步派生，只有滚动模式需要接收舞台汇报
+    if (effectiveViewModeRef.current !== 'scroll') return;
     setScrollVisibleRange((prev) => (prev.first === range.first && prev.last === range.last ? prev : range));
   }, []);
 

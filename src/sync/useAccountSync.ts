@@ -14,7 +14,7 @@ import {
   statesEqual,
 } from '../lib/accountSync';
 import { mergeLexiScopeStates } from '../lib/stateMerge';
-import { mergeSeedData } from '../lib/storage';
+import { mergeSeedData, saveState } from '../lib/storage';
 import {
   SyncApiError,
   clearSession,
@@ -444,10 +444,15 @@ export function useAccountSync({
         lastSyncedStateRef.current = null;
         lastRevisionRef.current = 0;
         await runInitialSync(nextSession.user.id);
+        // 先落盘同步后的状态，再整页刷新，确保所有视图都以账号数据重新加载
+        saveState(stateRef.current);
         notifyRef.current({
           message: mode === 'register' ? `已注册并登录：${nextSession.user.username}` : `已登录：${nextSession.user.username}`,
           tone: 'success',
         });
+        if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+          window.location.reload();
+        }
         return { ok: true };
       } catch (err) {
         const message = err instanceof Error ? err.message : '登录失败，请稍后重试';

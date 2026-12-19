@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LocalAudioProvider } from './audio/LocalAudioProvider';
 import { AudioView } from './components/AudioView';
 import { BookReader } from './components/BookReader';
 import { CommandPalette } from './components/CommandPalette';
@@ -18,7 +19,6 @@ import {
   restoreCustomTopicRemoval,
 } from './lib/configSafety';
 import { createId, getLocalDateKey } from './lib/dateUtils';
-import { syncWithGitHubGist } from './lib/gistSync';
 import {
   applyFeelingSubmission,
   captureDeletedLog,
@@ -37,18 +37,15 @@ import {
 } from './lib/metrics';
 import {
   applyThemePreference,
-  loadGistConfig,
   loadState,
-  saveGistConfig,
   saveState,
 } from './lib/storage';
+import { useAccountSync } from './sync/useAccountSync';
 import type {
   AudioResource,
   BookItem,
   BookStatus,
   CustomTopicDef,
-  GistSyncConfig,
-  GistSyncOutcome,
   IeltsProfileConfig,
   LexiScopeState,
   LexilePrefix,
@@ -64,10 +61,8 @@ import type {
 export function App() {
   const { notify } = useFeedback();
   const [state, setState] = useState<LexiScopeState>(() => loadState());
-  const [gistConfig, setGistConfig] = useState<GistSyncConfig>(() => loadGistConfig());
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [readerBookId, setReaderBookId] = useState<string | null>(null);
-  const [isSyncing, setIsSyncing] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('calibration');
@@ -75,12 +70,17 @@ export function App() {
   const [libraryFocusBookId, setLibraryFocusBookId] = useState<string | null>(null);
   const [audioFocusTarget, setAudioFocusTarget] = useState<ListeningFocusTarget | null>(null);
 
-  const stateRef = useRef(state);
-  const gistConfigRef = useRef(gistConfig);
-  const skipNextAutoSyncRef = useRef(true);
+  const {
+    snapshot: accountSnapshot,
+    isSyncing,
+    login: loginWithAccount,
+    register: registerWithAccount,
+    logout: logoutFromAccount,
+    syncNow,
+  } = useAccountSync({ state, setState, notify });
 
+  const stateRef = useRef(state);
   stateRef.current = state;
-  gistConfigRef.current = gistConfig;
 
   const activeReadingBooks = getActiveReadingBooks(state.books);
   const todayMinutes = getTodayMinutes(state.logs);
@@ -94,13 +94,8 @@ export function App() {
   }, [state.profile.theme]);
 
   useEffect(() => {
-    saveGistConfig(gistConfig);
-  }, [gistConfig]);
-
-  useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'lexiscope:v3') {
-        skipNextAutoSyncRef.current = true;
         setState(loadState());
       }
     };
@@ -168,57 +163,6 @@ export function App() {
     [showGlobalNotice]
   );
 
-  const triggerGistSync = useCallback(
-    async (overrideConfig?: GistSyncConfig, overrideState?: LexiScopeState): Promise<GistSyncOutcome> => {
-      const cfg = overrideConfig ?? gistConfigRef.current;
-      if (!cfg.token.trim()) {
-        return { ok: false, error: '请先填写具有 gist 权限的 GitHub Personal Access Token。' };
-      }
-
-      setIsSyncing(true);
-      try {
-        const result = await syncWithGitHubGist(overrideState ?? stateRef.current, cfg);
-        skipNextAutoSyncRef.current = true;
-        setState(result.mergedState);
-        setGistConfig({
-          ...cfg,
-          gistId: result.gistId,
-          lastSyncedAt: result.syncedAt,
-          lastSyncError: undefined,
-        });
-        return {
-          ok: true,
-          gistId: result.gistId,
-          syncedAt: result.syncedAt,
-          createdNew: result.createdNew,
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : '同步失败，请稍后重试。';
-        setGistConfig({
-          ...cfg,
-          lastSyncError: msg,
-        });
-        return { ok: false, error: msg };
-      } finally {
-        setIsSyncing(false);
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    if (skipNextAutoSyncRef.current) {
-      skipNextAutoSyncRef.current = false;
-      return;
-    }
-    if (!gistConfig.autoSync || !gistConfig.token || !gistConfig.gistId) return;
-
-    const timer = window.setTimeout(() => {
-      void triggerGistSync();
-    }, 4500);
-    return () => window.clearTimeout(timer);
-  }, [state, gistConfig.autoSync, gistConfig.token, gistConfig.gistId, triggerGistSync]);
-
   const openSettingsModal = useCallback((tab: SettingsTab = 'sync') => {
     setSettingsTab(tab);
     setSettingsOpen(true);
@@ -241,6 +185,13 @@ export function App() {
   const handleAudioFocusHandled = useCallback(() => {
     setAudioFocusTarget(null);
   }, []);
+
+  const handleLocateLocalTrack = useCallback(
+    (trackId: string) => {
+      handleOpenListeningTarget({ tab: 'local', id: trackId });
+    },
+    [handleOpenListeningTarget]
+  );
 
   // --- 核心业务动作 ---
 
@@ -1243,15 +1194,16 @@ export function App() {
   const handleImportState = useCallback(
     (nextState: LexiScopeState) => {
       const snapshot = stateRef.current;
-      const cfg = gistConfigRef.current;
-      const willAutoSync = Boolean(cfg.autoSync && cfg.token && cfg.gistId);
+      const willAutoSync = Boolean(accountSnapshot.user);
       setState(nextState);
+      if (willAutoSync) {
+        void syncNow(nextState);
+      }
 
       const undo = () => {
-        skipNextAutoSyncRef.current = true;
         setState(snapshot);
         if (willAutoSync) {
-          void triggerGistSync(undefined, snapshot);
+          void syncNow(snapshot);
           showGlobalNotice('已撤销恢复，本机回到恢复前数据；云端已受上次恢复影响，正在重新合并同步', {
             durationMs: 3200,
           });
@@ -1262,24 +1214,25 @@ export function App() {
 
       showGlobalNotice(
         `已恢复备份：${nextState.books.length} 本书 · ${nextState.logs.length} 条听读记录${
-          willAutoSync ? '（已开启自动同步，稍后将合并上传；撤销仅恢复本机）' : '（撤销仅恢复本机快照）'
+          willAutoSync ? '（已开启账号同步，正在同步到账号；撤销仅恢复本机）' : '（撤销仅恢复本机快照）'
         }`,
         { undoLabel: '撤销恢复', onUndo: undo }
       );
     },
-    [showGlobalNotice, triggerGistSync]
+    [accountSnapshot.user, showGlobalNotice, syncNow]
   );
 
   const readerBook = readerBookId ? state.books.find((b) => b.id === readerBookId) ?? null : null;
 
   return (
-    <>
+    <LocalAudioProvider>
       <NavShell
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        onLocateTrack={handleLocateLocalTrack}
         theme={state.profile.theme}
         onCycleTheme={handleCycleTheme}
-        gistConfig={gistConfig}
+        account={accountSnapshot}
         isSyncing={isSyncing}
         todayTotalMinutes={todayMinutes.total}
         readingCount={activeReadingBooks.length}
@@ -1383,14 +1336,16 @@ export function App() {
         open={settingsOpen}
         initialTab={settingsTab}
         state={state}
-        gistConfig={gistConfig}
+        account={accountSnapshot}
         isSyncing={isSyncing}
         onClose={() => setSettingsOpen(false)}
         onUpdateProfile={handleUpdateProfile}
         onAddCustomTopic={handleAddCustomTopic}
         onDeleteCustomTopic={handleDeleteCustomTopic}
-        onUpdateGistConfig={setGistConfig}
-        onTriggerSync={triggerGistSync}
+        onLogin={loginWithAccount}
+        onRegister={registerWithAccount}
+        onLogout={logoutFromAccount}
+        onSyncNow={syncNow}
         onImportState={handleImportState}
       />
 
@@ -1409,7 +1364,7 @@ export function App() {
         />
       )}
 
-    </>
+    </LocalAudioProvider>
   );
 }
 

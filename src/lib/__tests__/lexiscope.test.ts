@@ -28,7 +28,7 @@ import {
 import { buildAiExcelTemplateRows, getPromptExcelHeaders } from '../promptSchema';
 import { buildSimpleXlsxBuffer, colLettersToIndex, indexToColLetters, parseXlsxToRows } from '../xlsxCodec';
 import { parseEpubArrayBuffer } from '../ebookFileParser';
-import { decodeSyncConfigCode, encodeSyncConfigCode, mergeLexiScopeStates } from '../gistSync';
+import { mergeLexiScopeStates } from '../stateMerge';
 import { parseOpenLibraryDocs } from '../openLibrary';
 import {
   cleanTitleFromFilename,
@@ -258,7 +258,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(paired?.isExactSeriesMatch).toBe(true);
   });
 
-  it('GitHub Gist 多端双向智能合并：手机记听力 + Mac 改书进度 + 删除墓碑互不冲突', () => {
+  it('多端双向智能合并：手机记听力 + Mac 改书进度 + 删除墓碑互不冲突', () => {
     const macState = createDefaultState();
     const phoneState = createDefaultState();
 
@@ -286,12 +286,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(logIds).not.toContain('log-old');
   });
 
-  it('跨端配置口令编解码与 JSON 备份导出/校验恢复正常', () => {
-    const code = encodeSyncConfigCode('ghp_testToken123', 'gist_abc456');
-    const decoded = decodeSyncConfigCode(code);
-    expect(decoded).toEqual({ token: 'ghp_testToken123', gistId: 'gist_abc456' });
-    expect(decodeSyncConfigCode('INVALID')).toBeNull();
-
+  it('JSON 备份导出/校验恢复正常', () => {
     const state = createDefaultState();
     state.profile.manualWords = 4500;
     const json = exportStateJson(state);
@@ -388,7 +383,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(roundToIeltsBand(6.75)).toBe(7.0);
   });
 
-  it('v5.0 逐条日志有效系数计权、实考锚点隔离与 Gist 体感合并无损', () => {
+  it('v5.0 逐条日志有效系数计权、实考锚点隔离与多端体感合并无损', () => {
     const logs = [
       { id: 'l1', date: '2026-12-01', type: 'reading' as const, durationMinutes: 60, effectiveFactor: 1.15, createdAt: 1000 },
       { id: 'l2', date: '2026-12-10', type: 'listening' as const, durationMinutes: 60, createdAt: 2000 }, // 老日志默认 1.0
@@ -407,7 +402,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(anchored.countedLogs).toBe(1);
     expect(anchored.effectiveHours).toBeCloseTo(0.4, 2);
 
-    // Gist 合并：一端补填了体感与 effectiveFactor，另一端未填，合并后保留带体感的记录
+    // 多端合并：一端补填了体感与 effectiveFactor，另一端未填，合并后保留带体感的记录
     const a = createDefaultState();
     const b = createDefaultState();
     a.logs = [{ id: 'same-log', date: '2026-12-18', type: 'reading', durationMinutes: 20, createdAt: 5000 }];
@@ -1112,7 +1107,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(reloadedTarget.personalNote).toBe('垃圾箱也要完整保留笔记');
     expect(reloadedTarget.trashedAt).toBe(trashedAt);
 
-    // 2. GitHub Gist 多端双向合并：Mac 删除书单 vs 手机旧状态仍在 books -> 较新时间戳胜出（留在垃圾箱）
+    // 2. 多端双向合并：Mac 删除书单 vs 手机旧状态仍在 books -> 较新时间戳胜出（留在垃圾箱）
     const mobileStale = createDefaultState();
     const syncedAfterTrash = mergeLexiScopeStates(reloaded, mobileStale);
     expect(syncedAfterTrash.books.filter((b) => b.series === 'DK Readers Level 1').length).toBe(0);

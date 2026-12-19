@@ -8,7 +8,6 @@ import type {
   BookStatus,
   CustomTopicDef,
   FeelingRecord,
-  GistSyncConfig,
   IeltsProfileConfig,
   InputLog,
   LexiScopeState,
@@ -30,7 +29,6 @@ import {
 } from './ieltsEngine';
 
 export const STORAGE_KEY = 'lexiscope:v3';
-export const GIST_CONFIG_KEY = 'lexiscope:gist-config';
 export const COLOR_SCHEME_KEY = 'lexiscope:color-scheme';
 export const CURRENT_SCHEMA_VERSION = 3;
 
@@ -533,35 +531,6 @@ export function parseAndValidateImportJson(rawText: string): {
 
   const merged = mergeSeedData(candidate);
   return { ok: true, state: merged };
-}
-
-export function loadGistConfig(): GistSyncConfig {
-  if (typeof window === 'undefined') {
-    return { token: '', gistId: '', autoSync: false };
-  }
-  try {
-    const raw = window.localStorage.getItem(GIST_CONFIG_KEY);
-    if (!raw) return { token: '', gistId: '', autoSync: false };
-    const parsed = JSON.parse(raw) as Partial<GistSyncConfig>;
-    return {
-      token: typeof parsed.token === 'string' ? parsed.token : '',
-      gistId: typeof parsed.gistId === 'string' ? parsed.gistId : '',
-      autoSync: Boolean(parsed.autoSync),
-      lastSyncedAt: typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : undefined,
-      lastSyncError: typeof parsed.lastSyncError === 'string' ? parsed.lastSyncError : undefined,
-    };
-  } catch {
-    return { token: '', gistId: '', autoSync: false };
-  }
-}
-
-export function saveGistConfig(config: GistSyncConfig): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(GIST_CONFIG_KEY, JSON.stringify(config));
-  } catch {
-    // ignore
-  }
 }
 
 function clampPercent(value: unknown): number {

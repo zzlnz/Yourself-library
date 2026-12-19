@@ -231,8 +231,8 @@ export function CommandPalette({
       {
         id: 'act-sync',
         group: '快捷行动',
-        label: '打开多端同步与本地 JSON 备份',
-        hint: 'GitHub Gist',
+        label: '打开账号同步与本地 JSON 备份',
+        hint: '账号实时同步',
         icon: Cloud,
         run: () => onOpenSettings('sync'),
       },

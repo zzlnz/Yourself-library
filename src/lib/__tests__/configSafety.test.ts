@@ -4,31 +4,14 @@ import {
   applyCustomTopicRemoval,
   countCustomTopicUsage,
   createCustomTopicRemovalSnapshot,
-  getGistIdTail,
   isAiPromptConfigEqual,
   normalizeAiPromptConfig,
-  resolveEffectiveGistId,
   restoreCustomTopicRemoval,
   summarizeStateForBackup,
 } from '../configSafety';
 import type { AiPromptConfig, LexiScopeState } from '../../types/lexiscope';
 
 describe('configSafety', () => {
-  it('Gist ID 有效值：输入框显式输入时覆盖，留空或空格时回退到已保存配置', () => {
-    expect(resolveEffectiveGistId('new-gist-id', 'old-gist-id')).toBe('new-gist-id');
-    expect(resolveEffectiveGistId('  new-gist-id  ', 'old-gist-id')).toBe('new-gist-id');
-    expect(resolveEffectiveGistId('', 'old-gist-id')).toBe('old-gist-id');
-    expect(resolveEffectiveGistId('   ', 'old-gist-id')).toBe('old-gist-id');
-    expect(resolveEffectiveGistId('', '')).toBe('');
-  });
-
-  it('Gist ID 摘要只展示末尾字符', () => {
-    expect(getGistIdTail('')).toBe('');
-    expect(getGistIdTail('abc')).toBe('abc');
-    expect(getGistIdTail('1234567890abcdef')).toBe('…abcdef');
-    expect(getGistIdTail('1234567890abcdef', 4)).toBe('…cdef');
-  });
-
   it('统计自定义标签在活跃书、垃圾箱书与音频中的引用数', () => {
     const state = createDefaultState();
     state.books[0] = { ...state.books[0], topics: ['custom-a', 'science'] };

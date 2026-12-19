@@ -5,19 +5,6 @@ import type {
   TopicKey,
 } from '../types/lexiscope';
 
-/** Gist ID 有效值：输入框仅在用户显式输入新值时覆盖，留空回退到已保存配置。 */
-export function resolveEffectiveGistId(draftGistId: string, storedGistId: string): string {
-  const draft = draftGistId.trim();
-  return draft || storedGistId.trim();
-}
-
-export function getGistIdTail(gistId: string, length = 6): string {
-  const clean = gistId.trim();
-  if (!clean) return '';
-  if (clean.length <= length) return clean;
-  return `…${clean.slice(-length)}`;
-}
-
 export interface CustomTopicUsage {
   books: number;
   trashedBooks: number;

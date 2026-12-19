@@ -16,13 +16,12 @@ import {
   parseIntegerDraft,
 } from '../lib/formDrafts';
 import { applyProfilePatch, type ProfilePatch } from '../lib/profilePatch';
-import { getGistIdTail } from '../lib/configSafety';
 import { getLanguageAbilitySnapshot } from '../lib/metrics';
 import { createDefaultIeltsConfig } from '../lib/storage';
+import type { SyncActionResult } from '../sync/useAccountSync';
 import type {
+  AccountSyncSnapshot,
   CustomTopicDef,
-  GistSyncConfig,
-  GistSyncOutcome,
   LexiScopeState,
 } from '../types/lexiscope';
 import { AiPromptConfigPanel } from './AiPromptConfigPanel';
@@ -35,17 +34,16 @@ interface SettingsHubDialogProps {
   open: boolean;
   initialTab: SettingsTab;
   state: LexiScopeState;
-  gistConfig: GistSyncConfig;
+  account: AccountSyncSnapshot;
   isSyncing: boolean;
   onClose: () => void;
   onUpdateProfile: (patch: ProfilePatch) => void;
   onAddCustomTopic: (topic: Omit<CustomTopicDef, 'key' | 'createdAt'>) => void;
   onDeleteCustomTopic: (key: string) => void;
-  onUpdateGistConfig: (next: GistSyncConfig) => void;
-  onTriggerSync: (
-    overrideConfig?: GistSyncConfig,
-    overrideState?: LexiScopeState
-  ) => Promise<GistSyncOutcome>;
+  onLogin: (username: string, password: string) => Promise<SyncActionResult>;
+  onRegister: (username: string, password: string) => Promise<SyncActionResult>;
+  onLogout: () => Promise<void>;
+  onSyncNow: (overrideState?: LexiScopeState) => Promise<SyncActionResult>;
   onImportState: (nextState: LexiScopeState) => void;
 }
 
@@ -73,14 +71,16 @@ export function SettingsHubDialog({
   open,
   initialTab,
   state,
-  gistConfig,
+  account,
   isSyncing,
   onClose,
   onUpdateProfile,
   onAddCustomTopic,
   onDeleteCustomTopic,
-  onUpdateGistConfig,
-  onTriggerSync,
+  onLogin,
+  onRegister,
+  onLogout,
+  onSyncNow,
   onImportState,
 }: SettingsHubDialogProps) {
   const { notify } = useFeedback();
@@ -173,7 +173,7 @@ export function SettingsHubDialog({
         )
       : null;
 
-  const isConnected = Boolean(gistConfig.token.trim() && gistConfig.gistId.trim());
+  const isConnected = Boolean(account.user);
 
   const baseParsed = parseDecimalDraft(baselineIeltsDraft, {
     min: 3,
@@ -356,16 +356,12 @@ export function SettingsHubDialog({
     }, 3200);
   };
 
-  const finishSyncSuccess = (createdNew: boolean, gistId: string) => {
+  const finishSyncSuccess = () => {
     setSyncPhase('idle');
     setSavedTip('');
     setSyncError('');
     pendingSyncStateRef.current = null;
-    notify(
-      createdNew
-        ? `已保存并创建私有 Gist（${getGistIdTail(gistId)}）完成首次同步`
-        : '已保存并同步完成'
-    );
+    notify('已保存并同步完成');
     onClose();
   };
 
@@ -374,12 +370,12 @@ export function SettingsHubDialog({
     setSyncPhase('syncing');
     setSyncError('');
     setSavedTip('已保存，正在同步…');
-    const result = await onTriggerSync(gistConfig, pendingSyncStateRef.current ?? state);
+    const result = await onSyncNow(pendingSyncStateRef.current ?? state);
     if (result.ok) {
-      finishSyncSuccess(result.createdNew, result.gistId);
+      finishSyncSuccess();
     } else {
       setSyncPhase('error');
-      setSyncError(result.error || '同步失败，请检查 Token 与 Gist 权限');
+      setSyncError(result.error || '同步失败，请稍后重试');
       setSavedTip('');
     }
   };
@@ -444,12 +440,12 @@ export function SettingsHubDialog({
     setSyncError('');
     setSyncPhase('syncing');
     setSavedTip('已保存，正在同步…');
-    const result = await onTriggerSync(gistConfig, nextState);
+    const result = await onSyncNow(nextState);
     if (result.ok) {
-      finishSyncSuccess(result.createdNew, result.gistId);
+      finishSyncSuccess();
     } else {
       setSyncPhase('error');
-      setSyncError(result.error || '同步失败，请检查 Token 与 Gist 权限');
+      setSyncError(result.error || '同步失败，请稍后重试');
       setSavedTip('');
     }
   };
@@ -491,7 +487,7 @@ export function SettingsHubDialog({
                 </span>
               ) : (
                 <span style={{ color: 'var(--text-tertiary)' }}>
-                  {isConnected ? '保存后会立即同步到私有 Gist' : '仅保存到本机配置'}
+                  {isConnected ? '保存后会立即同步到账号' : '仅保存到本机配置'}
                 </span>
               )}
             </div>
@@ -558,11 +554,13 @@ export function SettingsHubDialog({
           <SyncAndBackupPanel
             key={`sync-${sessionKey}`}
             state={state}
-            gistConfig={gistConfig}
+            account={account}
             isSyncing={isSyncing}
             compact
-            onUpdateGistConfig={onUpdateGistConfig}
-            onTriggerSync={(cfg) => onTriggerSync(cfg)}
+            onLogin={onLogin}
+            onRegister={onRegister}
+            onLogout={onLogout}
+            onSyncNow={() => onSyncNow()}
             onImportState={onImportState}
           />
         </div>

@@ -11,14 +11,19 @@ import {
   Sun,
   TrendingUp,
 } from 'lucide-react';
-import type { BookItem, GistSyncConfig, NavTab, ThemePreference } from '../types/lexiscope';
+import { useLocalAudioState } from '../audio/LocalAudioProvider';
+import { getSyncStatusText } from '../lib/accountSync';
+import type { AccountSyncSnapshot, BookItem, NavTab, ThemePreference } from '../types/lexiscope';
+import { LocalAudioMiniPlayer } from './LocalAudioMiniPlayer';
 
 interface NavShellProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
+  /** 点击迷你播放器曲名：跳到有声清单并定位当前曲目 */
+  onLocateTrack?: (trackId: string) => void;
   theme: ThemePreference;
   onCycleTheme: () => void;
-  gistConfig: GistSyncConfig;
+  account: AccountSyncSnapshot;
   isSyncing: boolean;
   todayTotalMinutes: number;
   readingCount: number;
@@ -67,9 +72,10 @@ function BrandMark({ compact = false }: { compact?: boolean }) {
 export function NavShell({
   activeTab,
   onSelectTab,
+  onLocateTrack,
   theme,
   onCycleTheme,
-  gistConfig,
+  account,
   isSyncing,
   todayTotalMinutes,
   readingCount,
@@ -78,8 +84,18 @@ export function NavShell({
   onOpenSettings,
   children,
 }: NavShellProps) {
-  const isGistConnected = Boolean(gistConfig.token && gistConfig.gistId);
+  const isSignedIn = Boolean(account.user);
+  const isRealtime = isSignedIn && account.realtimeConnected;
+  const syncDotColor = isRealtime
+    ? 'var(--accent-emerald)'
+    : isSignedIn
+      ? 'var(--accent-gold-bright)'
+      : null;
+  const syncDotTitle = isSignedIn
+    ? `已登录 ${account.user?.username ?? ''} · ${getSyncStatusText(account)}`
+    : '';
   const themeLabel = theme === 'system' ? '跟随系统' : theme === 'dark' ? '深色暗室' : '浅色纸感';
+  const { currentTrack: miniAudioTrack } = useLocalAudioState();
 
   return (
     <div className="min-h-dvh flex flex-col md:flex-row">
@@ -198,6 +214,8 @@ export function NavShell({
 
         {/* 侧栏底部安静区 */}
         <div className="p-3.5 space-y-2.5 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
+          <LocalAudioMiniPlayer variant="sidebar" onLocateTrack={onLocateTrack} />
+
           {currentBook && activeTab !== 'today' && (
             <button
               type="button"
@@ -239,11 +257,11 @@ export function NavShell({
                 )}
                 <span>设置与指南</span>
               </span>
-              {isGistConnected && !isSyncing && (
+              {syncDotColor && !isSyncing && (
                 <span
                   className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: 'var(--accent-emerald)' }}
-                  title="已连 GitHub 私有 Gist"
+                  style={{ backgroundColor: syncDotColor }}
+                  title={syncDotTitle}
                 />
               )}
             </button>
@@ -312,10 +330,11 @@ export function NavShell({
               ) : (
                 <Settings className="w-4 h-4" />
               )}
-              {isGistConnected && !isSyncing && (
+              {syncDotColor && !isSyncing && (
                 <span
                   className="w-1.5 h-1.5 rounded-full absolute top-1.5 right-1.5"
-                  style={{ backgroundColor: 'var(--accent-emerald)' }}
+                  style={{ backgroundColor: syncDotColor }}
+                  title={syncDotTitle}
                 />
               )}
             </button>
@@ -324,7 +343,11 @@ export function NavShell({
       </header>
 
       {/* 右侧宽敞主工作画布 */}
-      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-10 pt-5 md:pt-8 pb-28 md:pb-14">
+      <main
+        className={`flex-1 min-w-0 px-4 sm:px-6 lg:px-10 pt-5 md:pt-8 ${
+          miniAudioTrack ? 'pb-44' : 'pb-28'
+        } md:pb-14`}
+      >
         <div className="max-w-5xl mx-auto">{children}</div>
       </main>
 
@@ -374,6 +397,9 @@ export function NavShell({
           })}
         </div>
       </nav>
+
+      {/* 移动端：迷你播放器固定在底部导航上方，切换 Tab 不中断 */}
+      <LocalAudioMiniPlayer variant="mobile" onLocateTrack={onLocateTrack} />
     </div>
   );
 }

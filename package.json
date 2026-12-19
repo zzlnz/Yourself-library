@@ -14,7 +14,11 @@
     "library:organize": "node scripts/library-organize.mjs",
     "library:sync": "node scripts/library-sync.mjs",
     "library:verify": "node scripts/library-sync.mjs --check",
-    "library:release": "node scripts/library-sync.mjs && node scripts/library-release.mjs"
+    "library:release": "node scripts/library-sync.mjs && node scripts/library-release.mjs",
+    "sync:dev": "wrangler dev --config workers/sync-api/wrangler.toml --port 8787",
+    "sync:deploy": "wrangler deploy --config workers/sync-api/wrangler.toml",
+    "sync:migrate:local": "wrangler d1 migrations apply lexiscope-sync --local --config workers/sync-api/wrangler.toml",
+    "sync:migrate:remote": "wrangler d1 migrations apply lexiscope-sync --remote --config workers/sync-api/wrangler.toml"
   },
   "dependencies": {
     "jszip": "^3.10.2",
@@ -32,6 +36,7 @@
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
     "vite-plugin-pwa": "^0.21.1",
-    "vitest": "^3.0.7"
+    "vitest": "^3.0.7",
+    "wrangler": "^4.176.0"
   }
 }

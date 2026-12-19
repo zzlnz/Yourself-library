@@ -1,37 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
-  Check,
   Cloud,
-  Copy,
   Download,
-  ExternalLink,
-  KeyRound,
   Loader2,
+  LogOut,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
   Upload,
+  UserRound,
 } from 'lucide-react';
 import { useFeedback } from '../feedback/FeedbackProvider';
-import { copyTextToClipboard } from '../lib/clipboard';
-import {
-  getGistIdTail,
-  resolveEffectiveGistId,
-  summarizeStateForBackup,
-} from '../lib/configSafety';
+import { getSyncStatusText } from '../lib/accountSync';
+import { summarizeStateForBackup } from '../lib/configSafety';
 import { formatRelativeSyncTime, getLocalDateKey } from '../lib/dateUtils';
-import { decodeSyncConfigCode, encodeSyncConfigCode } from '../lib/gistSync';
+import { getSyncApiBaseUrl } from '../lib/syncApi';
 import { exportStateJson, parseAndValidateImportJson } from '../lib/storage';
-import type { GistSyncConfig, GistSyncOutcome, LexiScopeState } from '../types/lexiscope';
+import type { SyncActionResult } from '../sync/useAccountSync';
+import type { AccountSyncSnapshot, LexiScopeState } from '../types/lexiscope';
 
 interface SyncAndBackupPanelProps {
   state: LexiScopeState;
-  gistConfig: GistSyncConfig;
+  account: AccountSyncSnapshot;
   isSyncing: boolean;
   compact?: boolean;
-  onUpdateGistConfig: (next: GistSyncConfig) => void;
-  onTriggerSync: (overrideConfig?: GistSyncConfig) => Promise<GistSyncOutcome>;
+  onLogin: (username: string, password: string) => Promise<SyncActionResult>;
+  onRegister: (username: string, password: string) => Promise<SyncActionResult>;
+  onLogout: () => Promise<void>;
+  onSyncNow: () => Promise<SyncActionResult>;
   onImportState: (nextState: LexiScopeState) => void;
 }
 
@@ -55,114 +51,122 @@ function formatBackupTime(iso: string): string {
 
 export function SyncAndBackupPanel({
   state,
-  gistConfig,
+  account,
   isSyncing,
   compact = false,
-  onUpdateGistConfig,
-  onTriggerSync,
+  onLogin,
+  onRegister,
+  onLogout,
+  onSyncNow,
   onImportState,
 }: SyncAndBackupPanelProps) {
   const { notify } = useFeedback();
-  const [tokenInput, setTokenInput] = useState(gistConfig.token);
-  const [gistIdInput, setGistIdInput] = useState(gistConfig.gistId);
-  const [pasteCode, setPasteCode] = useState('');
-  const [showCodeImport, setShowCodeImport] = useState(false);
-  const [pendingCodeSwitch, setPendingCodeSwitch] = useState<{ token: string; gistId: string } | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [usernameInput, setUsernameInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmInput, setConfirmInput] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pendingBackup, setPendingBackup] = useState<PendingBackup | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 外部配置变化（首次同步回填、云端同步、口令切换）时同步输入草稿，避免旧输入反过来清空已保存配置。
-  useEffect(() => {
-    setTokenInput(gistConfig.token);
-  }, [gistConfig.token]);
+  const signedIn = Boolean(account.user);
+  const serviceConfigured = Boolean(getSyncApiBaseUrl());
+  const statusText = getSyncStatusText(account);
+  const busy = submitting || loggingOut;
 
+  // 退出登录后清空表单，避免残留上一账号的输入
   useEffect(() => {
-    setGistIdInput(gistConfig.gistId);
-  }, [gistConfig.gistId]);
+    if (!signedIn) {
+      setPasswordInput('');
+      setConfirmInput('');
+    }
+  }, [signedIn]);
 
-  const isConnected = Boolean(gistConfig.token && gistConfig.gistId);
-  const effectiveGistId = resolveEffectiveGistId(gistIdInput, gistConfig.gistId);
+  const statusTone = useMemo(() => {
+    if (!signedIn) {
+      return { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-tertiary)' };
+    }
+    if (account.phase === 'error') {
+      return { backgroundColor: 'var(--accent-rose-soft)', color: 'var(--accent-rose)' };
+    }
+    if (account.phase === 'offline') {
+      return { backgroundColor: 'var(--accent-gold-soft)', color: 'var(--accent-gold)' };
+    }
+    if (account.phase === 'synced' && account.realtimeConnected) {
+      return { backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' };
+    }
+    return { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' };
+  }, [account.phase, account.realtimeConnected, signedIn]);
+
   const currentSummary = useMemo(() => summarizeStateForBackup(state), [state]);
   const pendingSummary = useMemo(
     () => (pendingBackup ? summarizeStateForBackup(pendingBackup.nextState) : null),
     [pendingBackup]
   );
 
-  const handleSaveAndSync = async (e: React.FormEvent) => {
+  const handleSubmitAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busy || isSyncing) return;
+    const username = usernameInput.trim();
+    const password = passwordInput;
+    if (!username || !password) {
+      setFormError('请输入用户名和密码');
+      return;
+    }
+    if (authMode === 'register') {
+      if (password.length < 8) {
+        setFormError('密码长度需为 8–72 位');
+        return;
+      }
+      if (password !== confirmInput) {
+        setFormError('两次输入的密码不一致');
+        return;
+      }
+    }
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const result =
+        authMode === 'register'
+          ? await onRegister(username, password)
+          : await onLogin(username, password);
+      if (!result.ok) {
+        setFormError(
+          result.error || (authMode === 'register' ? '注册失败，请稍后重试' : '登录失败，请稍后重试')
+        );
+        return;
+      }
+      setUsernameInput('');
+      setPasswordInput('');
+      setConfirmInput('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleQuickSync = async () => {
     if (isSyncing) return;
-    const token = tokenInput.trim();
-    if (!token) return;
-    const nextConfig: GistSyncConfig = {
-      ...gistConfig,
-      token,
-      gistId: effectiveGistId,
-      lastSyncError: undefined,
-    };
-    const result = await onTriggerSync(nextConfig);
+    const result = await onSyncNow();
     if (result.ok) {
-      setTokenInput(nextConfig.token);
-      setGistIdInput(result.gistId);
-      notify(
-        result.createdNew
-          ? `已创建私有 Gist（${getGistIdTail(result.gistId)}）并完成首次同步`
-          : '同步完成，已双向合并最新数据'
-      );
+      notify('同步完成，已与服务端合并最新数据');
     } else {
-      notify({ message: result.error || '同步失败，请检查 Token 与 Gist 权限', tone: 'error' });
+      notify({ message: result.error || '同步失败，请稍后重试', tone: 'error' });
     }
   };
 
-  const handleCopyConfigCode = async () => {
-    if (!gistConfig.token || !gistConfig.gistId) return;
-    const code = encodeSyncConfigCode(gistConfig.token, gistConfig.gistId);
-    const ok = await copyTextToClipboard(code);
-    if (ok) {
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 2200);
-    } else {
-      setBackupMessage({ type: 'err', text: '无法访问剪贴板，请手动复制 Token 与 Gist ID。' });
+  const handleLogout = async () => {
+    if (busy) return;
+    setLoggingOut(true);
+    try {
+      await onLogout();
+      setAuthMode('login');
+      setFormError(null);
+    } finally {
+      setLoggingOut(false);
     }
-  };
-
-  const applySyncCode = async (decoded: { token: string; gistId: string }) => {
-    setTokenInput(decoded.token);
-    setGistIdInput(decoded.gistId);
-    const nextConfig: GistSyncConfig = {
-      ...gistConfig,
-      token: decoded.token,
-      gistId: decoded.gistId,
-      autoSync: true,
-      lastSyncError: undefined,
-    };
-    setPasteCode('');
-    setShowCodeImport(false);
-    setPendingCodeSwitch(null);
-    const result = await onTriggerSync(nextConfig);
-    if (result.ok) {
-      setTokenInput(nextConfig.token);
-      setGistIdInput(result.gistId);
-      notify(`已导入同步口令并完成合并（Gist ${getGistIdTail(result.gistId)}）`);
-    } else {
-      notify({ message: result.error || '同步口令已导入，但同步失败，请稍后重试', tone: 'error' });
-    }
-  };
-
-  const handleApplySyncCode = async () => {
-    const decoded = decodeSyncConfigCode(pasteCode);
-    if (!decoded) {
-      setBackupMessage({ type: 'err', text: '口令格式不正确（需以 LEXISCOPE-SYNC: 开头）。' });
-      return;
-    }
-    const changesExisting =
-      isConnected && (decoded.gistId !== gistConfig.gistId || decoded.token !== gistConfig.token);
-    if (changesExisting) {
-      setPendingCodeSwitch(decoded);
-      return;
-    }
-    await applySyncCode(decoded);
   };
 
   const handleExportJson = () => {
@@ -219,212 +223,232 @@ export function SyncAndBackupPanel({
 
   return (
     <section className={compact ? 'space-y-4' : 'grid grid-cols-1 lg:grid-cols-12 gap-5'}>
-      {/* 左：GitHub 私有 Gist 单文件多端双向合并同步 */}
+      {/* 左：账号与实时同步 */}
       <div className={`${compact ? 'p-4 rounded-2xl editorial-subtle' : 'lg:col-span-7 editorial-card p-5'} space-y-4`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold tracking-tight flex items-center gap-2">
               <Cloud className="w-4 h-4" style={{ color: 'var(--accent-ocean)' }} />
-              <span>GitHub 私有 Gist 多端同步（Smart Merge）</span>
+              <span>多端实时同步</span>
             </h2>
             <p className="text-xs mt-1 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              数据以纯 JSON 存在你自己私人 GitHub 的私有 Gist 中（带历史版本永不丢失）。同步采用双向智能合并：手机通勤记听力、Mac 调阅读进度互不覆盖。
+              进度与账号绑定：任何设备登录同一账号，改动都会自动合并并实时推送。
             </p>
           </div>
           <span
             className="text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0"
-            style={{
-              backgroundColor: isConnected ? 'var(--accent-emerald-soft)' : 'var(--bg-subtle)',
-              color: isConnected ? 'var(--accent-emerald)' : 'var(--text-tertiary)',
-            }}
+            style={statusTone}
           >
-            {isConnected ? formatRelativeSyncTime(gistConfig.lastSyncedAt) : '未配置'}
+            {signedIn ? statusText : '未登录'}
           </span>
         </div>
 
-        <form onSubmit={handleSaveAndSync} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-xs font-medium flex items-center justify-between" style={{ color: 'var(--text-secondary)' }}>
-                <span>GitHub Token（仅需勾选 gist 权限）</span>
-                <a
-                  href="https://github.com/settings/tokens/new?scopes=gist&description=LexiScope%20Sync"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 hover:underline"
-                  style={{ color: 'var(--accent-ocean)' }}
+        {signedIn && account.user ? (
+          <div className="space-y-3">
+            <div
+              className="p-3.5 rounded-2xl flex items-center justify-between gap-3"
+              style={{ backgroundColor: 'var(--bg-surface)' }}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className="w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }}
                 >
-                  去生成
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              </span>
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="ghp_... 或 github_pat_..."
-                className="w-full h-10 px-3 rounded-xl text-xs font-mono-num editorial-subtle focus:outline-none"
-              />
-            </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium flex items-center justify-between gap-2" style={{ color: 'var(--text-secondary)' }}>
-                <span>私有 Gist ID（首次连接留空自动创建）</span>
-                {gistConfig.gistId && (
-                  <span className="text-[10px] font-normal shrink-0" style={{ color: 'var(--text-tertiary)' }}>
-                    已保存 {getGistIdTail(gistConfig.gistId)}
-                  </span>
-                )}
-              </span>
-              <input
-                type="text"
-                value={gistIdInput}
-                onChange={(e) => setGistIdInput(e.target.value)}
-                placeholder={gistConfig.gistId ? `留空沿用已保存 ${getGistIdTail(gistConfig.gistId)}` : '留空则自动新建私有 lexiscope-data.json'}
-                className="w-full h-10 px-3 rounded-xl text-xs font-mono-num editorial-subtle focus:outline-none"
-              />
-            </label>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-              <input
-                type="checkbox"
-                checked={gistConfig.autoSync}
-                onChange={(e) =>
-                  onUpdateGistConfig({
-                    ...gistConfig,
-                    autoSync: e.target.checked,
-                  })
-                }
-                className="w-4 h-4 rounded"
-              />
-              <span>本地变动后自动静默同步</span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-2">
+                  <UserRound className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold truncate">{account.user.username}</div>
+                  <div className="text-[11px] flex items-center gap-1.5" style={{ color: 'var(--text-tertiary)' }}>
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          account.phase === 'synced' && account.realtimeConnected
+                            ? 'var(--accent-emerald)'
+                            : account.phase === 'error'
+                              ? 'var(--accent-rose)'
+                              : 'var(--accent-gold-bright)',
+                      }}
+                    />
+                    <span>{statusText}</span>
+                    <span>·</span>
+                    <span>{formatRelativeSyncTime(account.lastSyncedAt)}</span>
+                  </div>
+                </div>
+              </div>
               <button
-                type="submit"
-                disabled={isSyncing || !tokenInput.trim()}
-                className="min-h-[38px] px-4 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
-                style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
+                type="button"
+                onClick={() => void handleLogout()}
+                disabled={busy || isSyncing}
+                className="shrink-0 h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 editorial-subtle cursor-pointer disabled:opacity-45"
               >
-                {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                <span>{effectiveGistId ? '立即双向合并同步' : '创建私有 Gist 并同步'}</span>
+                {loggingOut ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />}
+                <span>退出登录</span>
               </button>
             </div>
-          </div>
-        </form>
 
-        {gistConfig.lastSyncError && (
+            <button
+              type="button"
+              onClick={() => void handleQuickSync()}
+              disabled={isSyncing || busy}
+              className="w-full min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+              style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
+            >
+              {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>{isSyncing ? '正在同步…' : '立即同步'}</span>
+            </button>
+
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
+              本地改动会在约 1 秒内自动上传，并通过实时连接推送到你的其他设备；断线会自动重连并合并离线期间的改动。退出登录后本机数据仍保留。
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {!serviceConfigured && (
+              <div
+                className="px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2"
+                style={{ backgroundColor: 'var(--accent-gold-soft)', color: 'var(--text-primary)' }}
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-gold)' }} />
+                <span>同步服务未配置（缺少 VITE_SYNC_API_BASE_URL），当前只能使用本机离线模式与本地备份。</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl editorial-subtle">
+              {(
+                [
+                  { id: 'login', label: '登录账号' },
+                  { id: 'register', label: '注册新账号' },
+                ] as const
+              ).map((item) => {
+                const active = authMode === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAuthMode(item.id);
+                      setFormError(null);
+                    }}
+                    className="py-2 px-2 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+                          }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <form onSubmit={handleSubmitAuth} className="space-y-2.5">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  用户名
+                </span>
+                <input
+                  type="text"
+                  value={usernameInput}
+                  onChange={(e) => {
+                    setUsernameInput(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  autoComplete="username"
+                  disabled={!serviceConfigured || busy}
+                  placeholder="3–20 位字母、数字、下划线或中文"
+                  className="w-full h-10 px-3 rounded-xl text-xs editorial-subtle focus:outline-none disabled:opacity-50"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  密码
+                </span>
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                  disabled={!serviceConfigured || busy}
+                  placeholder="至少 8 位"
+                  className="w-full h-10 px-3 rounded-xl text-xs editorial-subtle focus:outline-none disabled:opacity-50"
+                />
+              </label>
+
+              {authMode === 'register' && (
+                <label className="block space-y-1">
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    确认密码
+                  </span>
+                  <input
+                    type="password"
+                    value={confirmInput}
+                    onChange={(e) => {
+                      setConfirmInput(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    autoComplete="new-password"
+                    disabled={!serviceConfigured || busy}
+                    placeholder="再次输入密码"
+                    className="w-full h-10 px-3 rounded-xl text-xs editorial-subtle focus:outline-none disabled:opacity-50"
+                  />
+                </label>
+              )}
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2"
+                  style={{ backgroundColor: 'var(--accent-rose-soft)', color: 'var(--accent-rose)' }}
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!serviceConfigured || busy || isSyncing}
+                className="w-full min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
+              >
+                {busy || isSyncing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {busy || isSyncing
+                    ? '正在连接…'
+                    : authMode === 'register'
+                      ? '注册并开启实时同步'
+                      : '登录并开启实时同步'}
+                </span>
+              </button>
+            </form>
+
+            <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
+              首次登录会自动把本机已有进度合并进账号；若切换到其他账号，将以该账号云端数据为准。未登录时的进度始终保存在本机。
+            </p>
+          </div>
+        )}
+
+        {signedIn && account.error && (
           <div
             className="px-3.5 py-2.5 rounded-xl text-xs flex items-start gap-2"
             style={{ backgroundColor: 'var(--accent-rose-soft)', color: 'var(--accent-rose)' }}
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{gistConfig.lastSyncError}</span>
-          </div>
-        )}
-
-        {/* Mac <-> 手机快捷配置口令 */}
-        <div
-          className="pt-3 border-t flex flex-wrap items-center justify-between gap-2"
-          style={{ borderColor: 'var(--border-hairline)' }}
-        >
-          <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-            <Smartphone className="w-3.5 h-3.5" />
-            <span>Mac 配好后，用同步口令在手机 1 秒免手输绑定</span>
-          </div>
-          <div className="flex items-center gap-2">
-            {isConnected && (
-              <button
-                type="button"
-                onClick={handleCopyConfigCode}
-                className="px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1 editorial-subtle cursor-pointer"
-              >
-                {copiedCode ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" style={{ color: 'var(--accent-emerald)' }} />
-                    <span>已复制同步口令</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>复制配置口令</span>
-                  </>
-                )}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setShowCodeImport((v) => !v);
-                setPendingCodeSwitch(null);
-              }}
-              className="px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1 editorial-subtle cursor-pointer"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>粘贴口令导入</span>
-            </button>
-          </div>
-        </div>
-
-        {showCodeImport && (
-          <div className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={pasteCode}
-                onChange={(e) => {
-                  setPasteCode(e.target.value);
-                  if (pendingCodeSwitch) setPendingCodeSwitch(null);
-                }}
-                placeholder="粘贴从另一台设备复制的 LEXISCOPE-SYNC:... 口令"
-                className="flex-1 h-10 px-3 rounded-xl text-xs font-mono-num editorial-subtle focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => void handleApplySyncCode()}
-                className="h-10 px-4 rounded-xl text-xs font-semibold cursor-pointer"
-                style={{ backgroundColor: 'var(--text-primary)', color: 'var(--bg-surface)' }}
-              >
-                导入并同步
-              </button>
-            </div>
-            {pendingCodeSwitch && (
-              <div
-                role="alert"
-                className="p-3 rounded-2xl space-y-2 text-xs"
-                style={{ backgroundColor: 'var(--accent-gold-soft)', color: 'var(--text-primary)' }}
-              >
-                <div className="flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" style={{ color: 'var(--accent-gold)' }} />
-                  <div className="space-y-1 leading-relaxed">
-                    <p className="font-semibold">当前已连接 Gist {getGistIdTail(gistConfig.gistId)}，导入后将替换本机同步配置</p>
-                    <p>
-                      目标 Gist：{getGistIdTail(pendingCodeSwitch.gistId) || '（新建）'}，并自动开启静默同步，随后立即拉取并智能合并数据。
-                    </p>
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPendingCodeSwitch(null)}
-                    className="px-3 py-1.5 rounded-full text-xs font-medium editorial-subtle cursor-pointer"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void applySyncCode(pendingCodeSwitch)}
-                    className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
-                    style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
-                  >
-                    切换并拉取
-                  </button>
-                </div>
-              </div>
-            )}
+            <span>{account.error}</span>
           </div>
         )}
       </div>
@@ -434,10 +458,10 @@ export function SyncAndBackupPanel({
         <div className="space-y-2">
           <h2 className="text-base font-semibold tracking-tight flex items-center gap-2">
             <ShieldCheck className="w-4 h-4" style={{ color: 'var(--accent-emerald)' }} />
-            <span>本地数据主权（JSON 永久存档）</span>
+            <span>本地备份</span>
           </h2>
           <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            所有阅读进度、科普冷知识笔记、自定义书目与听读日志完全掌握在你手中。导入时执行严格格式校验与无损种子合并，错误文件绝不破坏原数据。
+            导出 JSON 文件永久存档，或从备份恢复本机全部进度与笔记；导入前严格校验，错误文件不影响现有数据。
           </p>
         </div>
 
@@ -511,7 +535,7 @@ export function SyncAndBackupPanel({
               </div>
 
               <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
-                确认后将覆盖本机当前数据，顶部提示提供「撤销恢复」。撤销恢复仅限本机；若数据已自动同步到云端，需再同步一次才能让其他设备回到恢复前状态。
+                确认后将覆盖本机当前数据，顶部提示提供「撤销恢复」。撤销恢复仅限本机；若数据已自动同步到账号，需再同步一次才能让其他设备回到恢复前状态。
               </p>
 
               <div className="flex items-center justify-end gap-2">
@@ -546,10 +570,6 @@ export function SyncAndBackupPanel({
               {backupMessage.text}
             </div>
           )}
-
-          <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
-            存储键：<code className="font-mono-num">lexiscope:v3</code> · 种子合并：升级书单自动追加新书，100% 保留进度与笔记。
-          </p>
         </div>
       </div>
     </section>

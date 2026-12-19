@@ -174,17 +174,34 @@ export interface LexiScopeState {
   feelingHistory: FeelingRecord[];
 }
 
-export interface GistSyncConfig {
-  token: string;
-  gistId: string;
-  autoSync: boolean;
-  lastSyncedAt?: number;
-  lastSyncError?: string;
+export interface AccountUser {
+  id: string;
+  username: string;
+  createdAt: number;
 }
 
-export type GistSyncOutcome =
-  | { ok: true; gistId: string; syncedAt: number; createdNew: boolean }
-  | { ok: false; error: string };
+export interface AccountSession {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: number;
+  user: AccountUser;
+}
+
+export type AccountSyncPhase =
+  | 'signed-out'
+  | 'connecting'
+  | 'syncing'
+  | 'synced'
+  | 'offline'
+  | 'error';
+
+export interface AccountSyncSnapshot {
+  user: AccountUser | null;
+  phase: AccountSyncPhase;
+  realtimeConnected: boolean;
+  lastSyncedAt?: number;
+  error?: string;
+}
 
 export interface FeelingAdvice {
   kind: 'level_up' | 'step_down' | 'flow' | 'none';

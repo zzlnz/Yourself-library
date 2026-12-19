@@ -40,6 +40,9 @@ jobs:
           # 可选：Cloudflare Worker 代理的 GitHub Releases 书库地址（仓库 Variable，如 https://lexiscope-library.<sub>.workers.dev/）
           # 未设置时线上只托管应用壳，内置书库入口自动隐藏
           VITE_LIBRARY_BASE_URL: ${{ vars.LIBRARY_BASE_URL }}
+          # 可选：账号与实时同步后端地址（仓库 Variable，如 https://lexiscope-sync.<sub>.workers.dev）
+          # 未设置时线上隐藏账号登录入口，仅保留本机离线模式与本地备份
+          VITE_SYNC_API_BASE_URL: ${{ vars.SYNC_API_BASE_URL }}
         run: npm run build
 
       - name: Configure Pages

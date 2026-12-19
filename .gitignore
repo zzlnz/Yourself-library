@@ -9,3 +9,6 @@ dist
 
 # 书库 Release 暂存目录（scripts/library-release.mjs 生成）
 /.release-library/
+
+# 本地 wrangler / D1 调试状态
+.wrangler/

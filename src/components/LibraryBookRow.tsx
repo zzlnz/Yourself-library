@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Award,
   BookOpenCheck,
@@ -86,18 +87,62 @@ export const LibraryBookRow = memo(function LibraryBookRow({
   const { currentTrack, isPlaying } = useLocalAudioMeta();
   const { toggle: toggleAudio } = useLocalAudioActions();
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number }>({
+    top: 0,
+    right: 8,
+  });
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        !triggerRef.current?.contains(target) &&
+        !menuPanelRef.current?.contains(target)
+      ) {
         setMenuOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    const onViewportChange = () => setMenuOpen(false);
+
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('scroll', onViewportChange, true);
+    window.addEventListener('resize', onViewportChange);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('scroll', onViewportChange, true);
+      window.removeEventListener('resize', onViewportChange);
+    };
   }, [menuOpen]);
+
+  const toggleMenu = () => {
+    if (menuOpen) {
+      setMenuOpen(false);
+      return;
+    }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const right = Math.max(8, window.innerWidth - rect.right);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      if (spaceBelow < 190 && rect.top > spaceBelow) {
+        setMenuPos({ bottom: window.innerHeight - rect.top + 6, right });
+      } else {
+        setMenuPos({ top: rect.bottom + 6, right });
+      }
+    }
+    setMenuOpen(true);
+  };
 
   const match = assessBookReadability(book.lexile, ability);
   const badgeStyle = MATCH_BADGE_STYLE[match.level];
@@ -305,83 +350,93 @@ export const LibraryBookRow = memo(function LibraryBookRow({
           </button>
         )}
 
-        {/* ⋯ 快捷菜单（严守零删除红线：仅编辑 / 标读完 / 放回待读 / 先放下） */}
-        <div ref={menuRef} className="relative">
+        {/* ⋯ 快捷菜单（Portal 渲染脱离 content-visibility 裁切；严守零删除红线：仅编辑 / 标读完 / 放回待读 / 先放下） */}
+        <div className="relative">
           <button
+            ref={triggerRef}
             type="button"
             aria-label={`《${book.title}》更多操作`}
             aria-expanded={menuOpen}
             onClick={(e) => {
               e.stopPropagation();
-              setMenuOpen((v) => !v);
+              toggleMenu();
             }}
             className="w-7 h-7 rounded-full inline-flex items-center justify-center cursor-pointer hover:opacity-80"
             style={{ color: 'var(--text-tertiary)' }}
           >
             <MoreHorizontal className="w-4 h-4" aria-hidden="true" />
           </button>
-          {menuOpen && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="absolute right-0 top-8 z-30 min-w-[144px] rounded-2xl border p-1.5 shadow-lg space-y-0.5 text-xs"
-              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onEdit(book);
+          {menuOpen &&
+            typeof document !== 'undefined' &&
+            createPortal(
+              <div
+                ref={menuPanelRef}
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                className="fixed z-[60] min-w-[152px] rounded-2xl border p-1.5 shadow-xl space-y-0.5 text-xs"
+                style={{
+                  ...menuPos,
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-strong)',
                 }}
-                className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:opacity-80"
-                style={{ color: 'var(--text-primary)' }}
               >
-                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>编辑信息</span>
-              </button>
-              {book.status !== 'done' && (
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
-                    onMarkDone(book.id);
+                    onEdit(book);
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:opacity-80"
-                  style={{ color: 'var(--accent-emerald)' }}
+                  className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                  style={{ color: 'var(--text-primary)' }}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>标为读完</span>
+                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>编辑信息</span>
                 </button>
-              )}
-              {book.status === 'reading' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDropBook(book.id);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:opacity-80"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <BookX className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>先放下</span>
-                </button>
-              )}
-              {(book.status === 'reading' || book.status === 'dropped') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onReturnToWant(book.id);
-                  }}
-                  className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:opacity-80"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>放回待读</span>
-                </button>
-              )}
-            </div>
-          )}
+                {book.status !== 'done' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onMarkDone(book.id);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                    style={{ color: 'var(--accent-emerald)' }}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>标为读完</span>
+                  </button>
+                )}
+                {book.status === 'reading' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDropBook(book.id);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <BookX className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>先放下</span>
+                  </button>
+                )}
+                {(book.status === 'reading' || book.status === 'dropped') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onReturnToWant(book.id);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-xl flex items-center gap-2 text-left cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>放回待读</span>
+                  </button>
+                )}
+              </div>,
+              document.body
+            )}
         </div>
       </div>
     </article>

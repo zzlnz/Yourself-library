@@ -1,29 +1,119 @@
 import type { AudioResource, BookItem, CustomTopicDef } from '../types/lexiscope';
-import type { LibraryAudioTrack } from './libraryManifest';
+import {
+  getBookAudioTrack,
+  getBookPdfAsset,
+  type LibraryAudioTrack,
+  type LibraryManifest,
+} from './libraryManifest';
+import { localMediaKey, type LocalMediaMeta } from './localPdfStore';
 import { getBookCompletedCount, getPairedAudioRecommendation } from './metrics';
 
+export type BookPdfSource = 'builtin' | 'cloud' | 'local-file' | null;
+
 export interface BookAvailability {
-  /** 内置 PDF 可直接在应用内阅读 */
+  /** 应用内可直读 PDF（内置 / 云端 R2 / 本机上传） */
   localPdf: boolean;
-  /** 仅外部/纸质已拥有文件（不含内置） */
+  /** PDF 具体来源 */
+  pdfSource: BookPdfSource;
+  /** 是否已在 IndexedDB 中离线缓存（含 user-upload 或 repo-cache） */
+  isOfflineCached: boolean;
+  /** 仅外部/纸质已拥有文件（不含应用内直读） */
   owned: boolean;
-  /** 既无内置 PDF 也未标记已拥有 */
+  /** 既无应用内直读 PDF 也未标记已拥有 */
   missing: boolean;
   /** 当前是否已经可以开始阅读 */
   readableNow: boolean;
 }
 
-/** 统一可用性解析：内置 PDF 优先，避免同一本书同时落入“可读”与“待获取” */
-export function getBookAvailability(book: BookItem, hasPdf: boolean): BookAvailability {
-  const localPdf = Boolean(hasPdf);
+export interface BookAvailabilityOptions {
+  hasCloudPdf?: boolean;
+  hasLocalUploadedPdf?: boolean;
+  isOfflineCached?: boolean;
+}
+
+/** 统一可用性解析：应用内直读（内置/云端/本机）优先于外部文件标记；保留 2 参数向后兼容 */
+export function getBookAvailability(
+  book: BookItem,
+  hasBuiltInPdf: boolean,
+  options?: BookAvailabilityOptions
+): BookAvailability {
+  const hasCloudPdf = Boolean(options?.hasCloudPdf ?? book.cloudPdf);
+  const hasLocalUploadedPdf = Boolean(options?.hasLocalUploadedPdf);
+  const pdfSource: BookPdfSource = hasBuiltInPdf
+    ? 'builtin'
+    : hasCloudPdf
+      ? 'cloud'
+      : hasLocalUploadedPdf
+        ? 'local-file'
+        : null;
+  const localPdf = pdfSource !== null;
+  const isOfflineCached = Boolean(options?.isOfflineCached || hasLocalUploadedPdf);
   const owned = Boolean(book.isAcquired) && !localPdf;
   const missing = !localPdf && !book.isAcquired;
   return {
     localPdf,
+    pdfSource,
+    isOfflineCached,
     owned,
     missing,
     readableNow: localPdf || Boolean(book.isAcquired),
   };
+}
+
+/** 全站统一可读 PDF 判定（内置 + R2 云端 + 本机 IndexedDB） */
+export function resolveBookMediaAvailability(
+  book: BookItem,
+  manifest: LibraryManifest | null | undefined,
+  localMediaItems?: Record<string, LocalMediaMeta>
+): BookAvailability {
+  const hasBuiltInPdf = Boolean(getBookPdfAsset(manifest, book.id));
+  const localPdfMeta = localMediaItems?.[localMediaKey(book.id, 'pdf')];
+  const hasLocalUploadedPdf = localPdfMeta?.source === 'user-upload';
+  const isOfflineCached = Boolean(localPdfMeta);
+  return getBookAvailability(book, hasBuiltInPdf, {
+    hasCloudPdf: Boolean(book.cloudPdf),
+    hasLocalUploadedPdf,
+    isOfflineCached,
+  });
+}
+
+/** 全站统一配套音频解析优先级：仓库内置 → 本机 IndexedDB → 云端 R2 */
+export function resolveBookAudioTrack(
+  book: BookItem,
+  manifest: LibraryManifest | null | undefined,
+  localMediaItems?: Record<string, LocalMediaMeta>
+): LibraryAudioTrack | null {
+  const builtIn = getBookAudioTrack(manifest, book.id);
+  if (builtIn) return builtIn;
+
+  const localAudio = localMediaItems?.[localMediaKey(book.id, 'audio')];
+  if (localAudio) {
+    return {
+      id: `local-idb:${book.id}`,
+      title: book.title,
+      level: book.stage === 0 ? 'L1' : book.stage === 1 ? 'L2' : 'L3',
+      bookId: book.id,
+      file: '',
+      durationSec: localAudio.durationSec ?? null,
+      sourceKind: 'local-idb',
+      mimeType: localAudio.mimeType,
+    };
+  }
+
+  if (book.cloudAudio) {
+    return {
+      id: `cloud-r2:${book.id}`,
+      title: book.title,
+      level: book.stage === 0 ? 'L1' : book.stage === 1 ? 'L2' : 'L3',
+      bookId: book.id,
+      file: '',
+      durationSec: book.cloudAudio.durationSec ?? null,
+      sourceKind: 'cloud-r2',
+      mimeType: book.cloudAudio.mimeType,
+    };
+  }
+
+  return null;
 }
 
 export type BookPrimaryActionKind =

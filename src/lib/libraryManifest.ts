@@ -13,6 +13,9 @@ export interface LibraryAudioTrack {
   bookId: string | null;
   file: string;
   durationSec: number | null;
+  /** 可选：自定义音频来源（repo 默认仓库内置；local-idb 本机 IndexedDB；cloud-r2 云端私有 R2） */
+  sourceKind?: 'repo' | 'local-idb' | 'cloud-r2';
+  mimeType?: string;
 }
 
 export interface LibraryManifest {
@@ -106,6 +109,8 @@ export function parseLibraryManifest(raw: unknown): LibraryManifest | null {
   return { version: 1, books, audio };
 }
 
+const audioByBookIdCache = new WeakMap<LibraryManifest, Map<string, LibraryAudioTrack>>();
+
 export function getBookPdfAsset(manifest: LibraryManifest | null | undefined, bookId: string): LibraryBookAsset | null {
   if (!manifest) return null;
   return manifest.books[bookId] ?? null;
@@ -113,7 +118,17 @@ export function getBookPdfAsset(manifest: LibraryManifest | null | undefined, bo
 
 export function getBookAudioTrack(manifest: LibraryManifest | null | undefined, bookId: string): LibraryAudioTrack | null {
   if (!manifest) return null;
-  return manifest.audio.find((track) => track.bookId === bookId) ?? null;
+  let index = audioByBookIdCache.get(manifest);
+  if (!index) {
+    index = new Map<string, LibraryAudioTrack>();
+    for (const track of manifest.audio) {
+      if (track.bookId && !index.has(track.bookId)) {
+        index.set(track.bookId, track);
+      }
+    }
+    audioByBookIdCache.set(manifest, index);
+  }
+  return index.get(bookId) ?? null;
 }
 
 export function getExtraAudioTracks(manifest: LibraryManifest | null | undefined): LibraryAudioTrack[] {

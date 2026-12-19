@@ -635,6 +635,22 @@ details.lexi-details:not([open])::details-content {
   display: none;
 }
 
+/* Accessible visually hidden status region (never display: none) */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Defer rendering for off-screen library list rows */
+.library-book-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 88px;
+}
+
 /* Safe area padding for mobile bottom bar */
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));

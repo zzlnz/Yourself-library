@@ -17,12 +17,21 @@ export interface CollectedEbookFile {
   format: 'EPUB' | 'PDF';
 }
 
+export interface CollectedAudioFile {
+  file: File;
+  folderName?: string;
+  relativePath: string;
+  ext: 'mp3' | 'm4a' | 'ogg' | 'wav';
+}
+
 export interface ParsedEbookResult {
   fileName: string;
   format: 'EPUB' | 'PDF';
   candidate?: ImportedBookCandidate;
   isScannedPdf?: boolean;
   pageCount?: number;
+  textExcerpt?: string;
+  coverImageBase64?: string;
   note?: string;
   error?: string;
 }
@@ -34,6 +43,9 @@ export interface EbookParseDefaults {
 }
 
 const EBOOK_EXT_REGEX = /\.(epub|pdf)$/i;
+export const AUDIO_EXT_REGEX = /\.(mp3|m4a|ogg|wav)$/i;
+const MAX_EXCERPT_CHARS = 450;
+const MAX_COVER_BASE64_CHARS = 90_000;
 
 interface WebKitFileSystemEntry {
   isFile: boolean;
@@ -90,9 +102,81 @@ async function readFileFromEntry(entry: WebKitFileSystemEntry): Promise<File> {
   });
 }
 
-async function traverseEntry(
+function getAudioExtFromName(name: string): CollectedAudioFile['ext'] | null {
+  const match = name.match(AUDIO_EXT_REGEX);
+  if (!match) return null;
+  return match[1].toLowerCase() as CollectedAudioFile['ext'];
+}
+
+export function normalizeMediaMatchKey(fileName: string): string {
+  return fileName
+    .replace(/\.[a-z0-9]+$/i, '')
+    .toLowerCase()
+    .replace(/[\[\]()（）{}·_—–-]+/g, ' ')
+    .replace(/\b(?:read\s+aloud|audio\s+book|audiobook|audio|track|mp3|cd\s*\d+)\b/gi, ' ')
+    .replace(/[^a-z0-9\u4e00-\u9fa5\s]/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * 将电子书与同名配套音频自动配对：
+ * 1. 同文件夹且归一化键相等优先配对（避免跨目录重名误配）
+ * 2. 跨文件夹仅在归一化键唯一命中时配对
+ */
+export function pairEbookWithAudio(
+  ebooks: CollectedEbookFile[],
+  audios: CollectedAudioFile[]
+): {
+  pairs: Map<number, CollectedAudioFile>;
+  unmatchedAudios: CollectedAudioFile[];
+} {
+  const pairs = new Map<number, CollectedAudioFile>();
+  const usedAudioIdx = new Set<number>();
+
+  // 第一轮：同文件夹精确归一化匹配
+  const ebookKeyed = ebooks.map((e, idx) => ({
+    idx,
+    folder: (e.folderName ?? '').toLowerCase(),
+    key: normalizeMediaMatchKey(e.file.name),
+  }));
+  const audioKeyed = audios.map((a, idx) => ({
+    idx,
+    folder: (a.folderName ?? '').toLowerCase(),
+    key: normalizeMediaMatchKey(a.file.name),
+  }));
+
+  for (const eb of ebookKeyed) {
+    if (!eb.key) continue;
+    const sameFolderMatches = audioKeyed.filter(
+      (au) => !usedAudioIdx.has(au.idx) && au.folder === eb.folder && au.key === eb.key
+    );
+    if (sameFolderMatches.length === 1) {
+      const hit = sameFolderMatches[0];
+      pairs.set(eb.idx, audios[hit.idx]);
+      usedAudioIdx.add(hit.idx);
+    }
+  }
+
+  // 第二轮：跨文件夹唯一归一化匹配
+  for (const eb of ebookKeyed) {
+    if (pairs.has(eb.idx) || !eb.key) continue;
+    const globalMatches = audioKeyed.filter((au) => !usedAudioIdx.has(au.idx) && au.key === eb.key);
+    if (globalMatches.length === 1) {
+      const hit = globalMatches[0];
+      pairs.set(eb.idx, audios[hit.idx]);
+      usedAudioIdx.add(hit.idx);
+    }
+  }
+
+  const unmatchedAudios = audios.filter((_, idx) => !usedAudioIdx.has(idx));
+  return { pairs, unmatchedAudios };
+}
+
+async function traverseMediaEntry(
   entry: WebKitFileSystemEntry,
-  out: CollectedEbookFile[],
+  ebooks: CollectedEbookFile[],
+  audios: CollectedAudioFile[],
   skipped: { count: number }
 ): Promise<void> {
   if (shouldIgnoreSystemPath(entry.fullPath, entry.name)) {
@@ -100,19 +184,20 @@ async function traverseEntry(
   }
   if (entry.isFile) {
     const format = getFormatFromName(entry.name);
-    if (!format) {
+    const audioExt = format ? null : getAudioExtFromName(entry.name);
+    if (!format && !audioExt) {
       skipped.count += 1;
       return;
     }
     try {
       const file = await readFileFromEntry(entry);
       const rel = entry.fullPath.replace(/^\/+/, '') || file.name;
-      out.push({
-        file,
-        folderName: extractParentFolder(rel),
-        relativePath: rel,
-        format,
-      });
+      const folderName = extractParentFolder(rel);
+      if (format) {
+        ebooks.push({ file, folderName, relativePath: rel, format });
+      } else if (audioExt) {
+        audios.push({ file, folderName, relativePath: rel, ext: audioExt });
+      }
     } catch {
       skipped.count += 1;
     }
@@ -122,7 +207,7 @@ async function traverseEntry(
     try {
       const children = await readAllDirectoryEntries(entry);
       for (const child of children) {
-        await traverseEntry(child, out, skipped);
+        await traverseMediaEntry(child, ebooks, audios, skipped);
       }
     } catch {
       // 忽略单个无权限子目录
@@ -131,12 +216,13 @@ async function traverseEntry(
 }
 
 /**
- * 收集拖拽入内的 `.epub` / `.pdf` 文件（支持直接拖入 macOS 整个文件夹递归扫描）
+ * 收集拖拽入内的电子书（.epub / .pdf）与配套音频（.mp3 / .m4a / .ogg / .wav）
  */
-export async function collectDroppedEbookFiles(
+export async function collectDroppedMediaFiles(
   dataTransfer: DataTransfer
-): Promise<{ files: CollectedEbookFile[]; skippedCount: number }> {
-  const out: CollectedEbookFile[] = [];
+): Promise<{ ebooks: CollectedEbookFile[]; audios: CollectedAudioFile[]; skippedCount: number }> {
+  const ebooks: CollectedEbookFile[] = [];
+  const audios: CollectedAudioFile[] = [];
   const skipped = { count: 0 };
 
   const items = dataTransfer.items;
@@ -149,21 +235,22 @@ export async function collectDroppedEbookFiles(
       if (entry) entries.push(entry);
     }
     for (const entry of entries) {
-      await traverseEntry(entry, out, skipped);
+      await traverseMediaEntry(entry, ebooks, audios, skipped);
     }
-    return { files: out, skippedCount: skipped.count };
+    return { ebooks, audios, skippedCount: skipped.count };
   }
 
-  return collectSelectedEbookFiles(dataTransfer.files);
+  return collectSelectedMediaFiles(dataTransfer.files);
 }
 
 /**
- * 收集通过 `<input type="file">` 或 `webkitdirectory` 选择的 `.epub` / `.pdf` 文件
+ * 收集通过 `<input type="file">` 或 `webkitdirectory` 选择的电子书与配套音频
  */
-export function collectSelectedEbookFiles(
+export function collectSelectedMediaFiles(
   fileList: FileList | File[]
-): { files: CollectedEbookFile[]; skippedCount: number } {
-  const out: CollectedEbookFile[] = [];
+): { ebooks: CollectedEbookFile[]; audios: CollectedAudioFile[]; skippedCount: number } {
+  const ebooks: CollectedEbookFile[] = [];
+  const audios: CollectedAudioFile[] = [];
   let skippedCount = 0;
   const arr = Array.from(fileList);
 
@@ -173,19 +260,39 @@ export function collectSelectedEbookFiles(
       continue;
     }
     const format = getFormatFromName(file.name);
-    if (!format) {
-      skippedCount += 1;
+    if (format) {
+      ebooks.push({ file, folderName: extractParentFolder(rel), relativePath: rel, format });
       continue;
     }
-    out.push({
-      file,
-      folderName: extractParentFolder(rel),
-      relativePath: rel,
-      format,
-    });
+    const audioExt = getAudioExtFromName(file.name);
+    if (audioExt) {
+      audios.push({ file, folderName: extractParentFolder(rel), relativePath: rel, ext: audioExt });
+      continue;
+    }
+    skippedCount += 1;
   }
 
-  return { files: out, skippedCount };
+  return { ebooks, audios, skippedCount };
+}
+
+/**
+ * 收集拖拽入内的 `.epub` / `.pdf` 文件（向后兼容旧调用）
+ */
+export async function collectDroppedEbookFiles(
+  dataTransfer: DataTransfer
+): Promise<{ files: CollectedEbookFile[]; skippedCount: number }> {
+  const res = await collectDroppedMediaFiles(dataTransfer);
+  return { files: res.ebooks, skippedCount: res.skippedCount + res.audios.length };
+}
+
+/**
+ * 收集通过 `<input type="file">` 或 `webkitdirectory` 选择的 `.epub` / `.pdf` 文件（向后兼容旧调用）
+ */
+export function collectSelectedEbookFiles(
+  fileList: FileList | File[]
+): { files: CollectedEbookFile[]; skippedCount: number } {
+  const res = collectSelectedMediaFiles(fileList);
+  return { files: res.ebooks, skippedCount: res.skippedCount + res.audios.length };
 }
 
 function decodeHtmlEntities(input: string): string {
@@ -340,9 +447,12 @@ export async function parseEpubArrayBuffer(
   const topics = inferTopicsFromTitle(title, options.defaultTopic ?? 'science');
   const wordCount = estimate.wordCount > 0 ? estimate.wordCount : 2500;
 
+  const textExcerpt = fullText.replace(/\s+/g, ' ').trim().slice(0, MAX_EXCERPT_CHARS) || undefined;
+
   return {
     fileName,
     format: 'EPUB',
+    textExcerpt,
     candidate: {
       title,
       author: metaAuthor || undefined,
@@ -371,6 +481,40 @@ function isMeaninglessPdfTitle(raw: string): boolean {
   if (/^(untitled|document\d*|microsoft word|powerpoint|adobe|\.indd)/i.test(t)) return true;
   if (/\.(pdf|indd|docx?|pptx?)$/i.test(t)) return true;
   return false;
+}
+
+/** 仅扫描版 PDF 在浏览器环境截取第 1 页封面缩略图（宽 ≤ 480px，JPEG base64 ≤ 90KB） */
+async function renderPdfCoverBase64(pdfDoc: Awaited<ReturnType<typeof openPdfDocumentFromBytes>>): Promise<string | undefined> {
+  if (typeof document === 'undefined') return undefined;
+  try {
+    const page = await pdfDoc.getPage(1);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const scale = Math.min(1, 480 / Math.max(1, baseViewport.width));
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      page.cleanup();
+      return undefined;
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+    page.cleanup();
+
+    const toBase64 = (quality: number) =>
+      canvas.toDataURL('image/jpeg', quality).replace(/^data:image\/jpeg;base64,/, '');
+
+    let b64 = toBase64(0.72);
+    if (b64.length > MAX_COVER_BASE64_CHARS) {
+      b64 = toBase64(0.52);
+    }
+    return b64.length > 0 && b64.length <= MAX_COVER_BASE64_CHARS ? b64 : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -440,15 +584,17 @@ export async function parsePdfFile(
     const series = inferSeriesFromContext(title, options.folderName, options.defaultSeries || '本地电子书导入');
     const topics = inferTopicsFromTitle(title, options.defaultTopic ?? 'science');
 
-    // 扫描版 / 纯图鉴 PDF 优雅降级
+    // 扫描版 / 纯图鉴 PDF 优雅降级（截取第 1 页封面供多模态 AI 识别）
     if (sampledWordCount < 40) {
       const fallbackWords = Math.max(400, Math.min(45000, numPages * 120));
       const stage = inferStageFromBookInfo(null, title);
+      const coverImageBase64 = await renderPdfCoverBase64(pdfDoc);
       return {
         fileName: file.name,
         format: 'PDF',
         isScannedPdf: true,
         pageCount: numPages,
+        ...(coverImageBase64 ? { coverImageBase64 } : {}),
         candidate: {
           title,
           exactSearchTitle: title,
@@ -473,10 +619,13 @@ export async function parsePdfFile(
       : estimate.wordCount;
     const stage = inferStageFromBookInfo(estimate.lexile, title);
 
+    const textExcerpt = pageTexts.slice(0, 3).join(' ').replace(/\s+/g, ' ').trim().slice(0, MAX_EXCERPT_CHARS) || undefined;
+
     return {
       fileName: file.name,
       format: 'PDF',
       pageCount: numPages,
+      ...(textExcerpt ? { textExcerpt } : {}),
       candidate: {
         title,
         author: metaAuthor || undefined,

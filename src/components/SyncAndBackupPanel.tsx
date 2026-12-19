@@ -76,6 +76,7 @@ export function SyncAndBackupPanel({
   const serviceConfigured = Boolean(getSyncApiBaseUrl());
   const statusText = getSyncStatusText(account);
   const busy = submitting || loggingOut;
+  const syncBusy = isSyncing || account.phase === 'connecting';
 
   // 退出登录后清空表单，避免残留上一账号的输入
   useEffect(() => {
@@ -148,7 +149,7 @@ export function SyncAndBackupPanel({
   };
 
   const handleQuickSync = async () => {
-    if (isSyncing) return;
+    if (syncBusy) return;
     const result = await onSyncNow();
     if (result.ok) {
       notify('同步完成，已与服务端合并最新数据');
@@ -279,7 +280,7 @@ export function SyncAndBackupPanel({
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                disabled={busy || isSyncing}
+                disabled={busy}
                 className="shrink-0 h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 editorial-subtle cursor-pointer disabled:opacity-45"
               >
                 {loggingOut ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />}
@@ -290,12 +291,18 @@ export function SyncAndBackupPanel({
             <button
               type="button"
               onClick={() => void handleQuickSync()}
-              disabled={isSyncing || busy}
+              disabled={syncBusy || busy}
               className="w-full min-h-[42px] px-4 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
             >
-              {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-              <span>{isSyncing ? '正在同步…' : '立即同步'}</span>
+              {syncBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>
+                {account.phase === 'connecting'
+                  ? '正在连接…'
+                  : isSyncing
+                    ? '正在同步…'
+                    : '立即同步'}
+              </span>
             </button>
 
             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>

@@ -58,6 +58,44 @@ export function resolveInitialAccountState({
   return { nextState: merged, shouldPush: !statesEqual(merged, remoteState) };
 }
 
+export interface ReconcileRemoteBroadcastInput {
+  localState: LexiScopeState;
+  lastSyncedState: LexiScopeState | null;
+  remoteState: LexiScopeState;
+}
+
+export interface ReconcileRemoteBroadcastResult {
+  nextState: LexiScopeState;
+  nextBaseline: LexiScopeState;
+  needsPush: boolean;
+}
+
+/**
+ * 收到服务端 WebSocket 状态广播时的对齐策略：
+ * - 若本机存在未推送改动，与远端合并保留本机改动，并保持基线为远端已确认态以触发自动补推
+ * - 否则直接采用远端状态作为最新状态与基线
+ */
+export function reconcileRemoteBroadcast({
+  localState,
+  lastSyncedState,
+  remoteState,
+}: ReconcileRemoteBroadcastInput): ReconcileRemoteBroadcastResult {
+  const hasLocalChanges = lastSyncedState !== null && !statesEqual(localState, lastSyncedState);
+  if (hasLocalChanges) {
+    const merged = mergeLexiScopeStates(localState, remoteState);
+    return {
+      nextState: merged,
+      nextBaseline: remoteState,
+      needsPush: !statesEqual(merged, remoteState),
+    };
+  }
+  return {
+    nextState: remoteState,
+    nextBaseline: remoteState,
+    needsPush: false,
+  };
+}
+
 /** WebSocket 断线重连退避：1s、2s、4s…最高 30s */
 export function getSyncSocketRetryDelay(attempt: number): number {
   const safeAttempt = Math.max(0, Math.floor(attempt));

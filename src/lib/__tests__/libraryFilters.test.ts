@@ -3,10 +3,12 @@ import { createDefaultState } from '../storage';
 import type { BookItem } from '../../types/lexiscope';
 import {
   countActiveFilters,
+  countQuickFilterMatches,
   createEmptyLibraryFilters,
   filterBooks,
   isLibraryAllActive,
   resetAllFilters,
+  sortLibraryBooks,
 } from '../libraryFilters';
 import { getBooksGroupedBySeries, getLanguageAbilitySnapshot } from '../metrics';
 import type { LibraryManifest } from '../libraryManifest';
@@ -105,5 +107,41 @@ describe('S5 书库统一筛选状态', () => {
         (b) => b.id
       )
     ).toEqual(['a']);
+  });
+
+  it('多词 AND 搜索、中文主题名命中、sweet 快筛计数 100% 一致与 5 种排序（未评级置后）', () => {
+    const books = [
+      makeBook({ id: 'fluent', title: 'Deep Ocean', series: 'NG L2', lexile: 600, estimatedWords: 1200, topics: ['ocean'], status: 'want', updatedAt: 100 }),
+      makeBook({ id: 'done-sweet', title: 'Done Sweet', series: 'NG L2', lexile: 610, estimatedWords: 900, topics: ['ocean'], status: 'done', updatedAt: 500 }),
+      makeBook({ id: 'unrated', title: 'Mystery Atlas', series: 'Atlas', lexile: null, estimatedWords: 500, topics: ['science'], status: 'want', updatedAt: 300 }),
+      makeBook({ id: 'high', title: 'Space Flight', series: 'Space', lexile: 920, estimatedWords: 4000, topics: ['space'], status: 'reading', updatedAt: 200 }),
+    ];
+    const empty = createEmptyLibraryFilters();
+    const ctx = {
+      ability,
+      manifest: {
+        version: 1 as const,
+        books: { fluent: { pdf: 'books/fluent.pdf', bytes: 10 } },
+        audio: [{ id: 'a1', title: 'Deep Ocean', level: 'L2' as const, bookId: 'fluent', file: 'audio/f.mp3', durationSec: 60 }],
+      },
+    };
+
+    // 空格多词 AND + 中文主题名
+    expect(filterBooks(books, empty, 'deep 海洋', ctx).map((b) => b.id)).toEqual(['fluent']);
+    expect(filterBooks(books, empty, '太空 flight', ctx).map((b) => b.id)).toEqual(['high']);
+
+    // sweet 默认排除 done / dropped，与快筛计数完全一致
+    const counts = countQuickFilterMatches(books, ctx);
+    expect(counts.sweet).toBe(1);
+    expect(filterBooks(books, { ...empty, match: 'sweet' }, '', ctx)).toHaveLength(counts.sweet);
+    expect(filterBooks(books, { ...empty, match: 'sweet', status: 'done' }, '', ctx).map((b) => b.id)).toEqual(['done-sweet']);
+    expect(counts.hasAudio).toBe(1);
+    expect(counts.readablePdf).toBe(1);
+
+    // 排序：蓝思升降序均把未评级置后
+    expect(sortLibraryBooks(books, 'lexile_asc').map((b) => b.id)).toEqual(['fluent', 'done-sweet', 'high', 'unrated']);
+    expect(sortLibraryBooks(books, 'lexile_desc').map((b) => b.id)).toEqual(['high', 'done-sweet', 'fluent', 'unrated']);
+    expect(sortLibraryBooks(books, 'words_asc').map((b) => b.id)).toEqual(['unrated', 'done-sweet', 'fluent', 'high']);
+    expect(sortLibraryBooks(books, 'recent').map((b) => b.id)).toEqual(['done-sweet', 'unrated', 'high', 'fluent']);
   });
 });

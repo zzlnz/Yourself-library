@@ -49,6 +49,7 @@ export function LocalAudioPlayer({
   const duration = isActive ? (audio.duration > 0 ? audio.duration : metadataDuration) : metadataDuration;
   const rate = audio.rate;
   const error = isActive ? audio.error : null;
+  const hasEnded = isActive && audio.hasEnded;
   const sessionSeconds = isActive ? audio.sessionSeconds : 0;
 
   const isDark = tone === 'dark';
@@ -123,14 +124,24 @@ export function LocalAudioPlayer({
       {error ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl px-3 py-2 text-xs leading-relaxed"
+          className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs leading-relaxed"
           style={{
             backgroundColor: isDark ? 'rgba(251,113,133,0.16)' : isLight ? '#FEE4E2' : 'var(--accent-rose-soft)',
             color: isDark ? '#fecdd3' : isLight ? '#B42318' : 'var(--accent-rose)',
           }}
         >
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>{error}</span>
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </span>
+          <button
+            type="button"
+            onClick={togglePlay}
+            className="shrink-0 cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-opacity hover:opacity-80"
+            style={{ backgroundColor: chipBg, color: chipFg }}
+          >
+            重试
+          </button>
         </div>
       ) : compact ? (
         /* 紧凑胶囊布局（阅读器悬浮音频胶囊）：播放键 + 时间/细进度条 + 快进快退/倍速，窄容器下不重叠 */
@@ -299,7 +310,7 @@ export function LocalAudioPlayer({
               <span>
                 {isBuffering && isPlaying ? '缓冲中… · ' : ''}
                 {formatDurationClock(playableDuration)}
-                {isActive && progressPct >= 100 ? ' · 已播完' : ''}
+                {hasEnded ? ' · 已播完' : ''}
               </span>
             </div>
           </div>

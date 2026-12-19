@@ -121,11 +121,67 @@ export interface FetchPdfOptions {
   onProgress?: (percent: number | null) => void;
 }
 
-/**
- * 拉取内置 PDF 并做基础校验（HTTP 状态、HTML 回退页、%PDF- 文件头），返回完整字节流。
- * 失败时抛出中文可读错误，由阅读器展示错误卡。
- */
-export async function fetchLibraryPdfBytes(url: string, options: FetchPdfOptions = {}): Promise<Uint8Array> {
+const MAX_CACHED_PDFS = 3;
+const MAX_CACHED_BYTES = 60 * 1024 * 1024;
+const pdfByteCache = new Map<string, Uint8Array>();
+const inFlightPdfFetches = new Map<string, Promise<Uint8Array>>();
+let cachedTotalBytes = 0;
+
+function evictPdfCacheIfNeeded(): void {
+  while (
+    pdfByteCache.size > MAX_CACHED_PDFS ||
+    (cachedTotalBytes > MAX_CACHED_BYTES && pdfByteCache.size > 1)
+  ) {
+    const oldestKey = pdfByteCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldBytes = pdfByteCache.get(oldestKey);
+    pdfByteCache.delete(oldestKey);
+    if (oldBytes) cachedTotalBytes = Math.max(0, cachedTotalBytes - oldBytes.byteLength);
+  }
+}
+
+/** 写入内存 LRU 缓存（自动保存独立副本） */
+export function putPdfInMemoryCache(key: string, bytes: Uint8Array): void {
+  if (!key || bytes.byteLength === 0 || bytes.byteLength > MAX_CACHED_BYTES) return;
+  const existing = pdfByteCache.get(key);
+  if (existing) {
+    cachedTotalBytes = Math.max(0, cachedTotalBytes - existing.byteLength);
+    pdfByteCache.delete(key);
+  }
+  const copy = bytes.slice();
+  pdfByteCache.set(key, copy);
+  cachedTotalBytes += copy.byteLength;
+  evictPdfCacheIfNeeded();
+}
+
+/** 从内存 LRU 读取（刷新 LRU 位置，强制返回 .slice() 独立副本防 Worker detached） */
+export function getPdfFromMemoryCache(key: string): Uint8Array | null {
+  const cached = pdfByteCache.get(key);
+  if (!cached) return null;
+  pdfByteCache.delete(key);
+  pdfByteCache.set(key, cached);
+  return cached.slice();
+}
+
+export function isPdfCachedInMemory(key: string): boolean {
+  return pdfByteCache.has(key);
+}
+
+export function clearPdfMemoryCache(): void {
+  pdfByteCache.clear();
+  cachedTotalBytes = 0;
+}
+
+function shouldSkipPrefetch(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (!conn) return false;
+  if (conn.saveData === true) return true;
+  if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g') return true;
+  return false;
+}
+
+async function fetchLibraryPdfBytesRaw(url: string, options: FetchPdfOptions = {}): Promise<Uint8Array> {
   const { signal, onProgress } = options;
   let res: Response;
   try {
@@ -172,6 +228,44 @@ export async function fetchLibraryPdfBytes(url: string, options: FetchPdfOptions
   if (!hasPdfMagic(bytes)) {
     throw new Error('文件内容不是有效的 PDF，可能资源损坏或尚未同步。');
   }
+  putPdfInMemoryCache(url, bytes);
   onProgress?.(100);
-  return bytes;
+  return bytes.slice();
+}
+
+/**
+ * 拉取内置 PDF 并做基础校验（HTTP 状态、HTML 回退页、%PDF- 文件头），
+ * 命中内存 LRU 时零网络等待；始终返回 .slice() 独立副本防 Worker detached。
+ */
+export async function fetchLibraryPdfBytes(url: string, options: FetchPdfOptions = {}): Promise<Uint8Array> {
+  const cached = getPdfFromMemoryCache(url);
+  if (cached) {
+    options.onProgress?.(100);
+    return cached;
+  }
+
+  // 未传 AbortSignal 时复用 in-flight 请求实现并发去重
+  if (!options.signal) {
+    const existing = inFlightPdfFetches.get(url);
+    if (existing) {
+      const bytes = await existing;
+      options.onProgress?.(100);
+      return bytes.slice();
+    }
+    const promise = fetchLibraryPdfBytesRaw(url, options).finally(() => {
+      inFlightPdfFetches.delete(url);
+    });
+    inFlightPdfFetches.set(url, promise);
+    const bytes = await promise;
+    return bytes.slice();
+  }
+
+  return fetchLibraryPdfBytesRaw(url, options);
+}
+
+/** 静默预热 PDF Worker 与字节至内存 LRU（省流/弱网自动跳过，绝不抛错） */
+export function prefetchLibraryPdf(url: string): void {
+  if (!url || shouldSkipPrefetch() || isPdfCachedInMemory(url)) return;
+  void configurePdfWorker().catch(() => {});
+  void fetchLibraryPdfBytes(url).catch(() => {});
 }

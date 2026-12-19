@@ -12,3 +12,6 @@ dist
 
 # 本地 wrangler / D1 调试状态
 .wrangler/
+
+# 本地密钥文件（严禁提交）
+Google-key.xlsx

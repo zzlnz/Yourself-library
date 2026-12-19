@@ -9,18 +9,25 @@ import {
   Headphones,
   Info,
   Layers,
+  Pause,
   Pin,
   Play,
   Sparkles,
   Undo2,
 } from 'lucide-react';
-import { useLocalAudioActions } from '../audio/LocalAudioProvider';
+import { useLocalAudioActions, useLocalAudioMeta } from '../audio/LocalAudioProvider';
 import { FEELING_FACTOR_MAP, getTopicMeta, STAGE_META } from '../data/rulesAndMilestones';
 import { useFeedback } from '../feedback/FeedbackProvider';
-import { resolveBookPrimaryAction, resolveListeningTarget, type ListeningFocusTarget } from '../lib/bookActions';
+import {
+  resolveBookMediaAvailability,
+  resolveBookPrimaryAction,
+  resolveListeningTarget,
+  type ListeningFocusTarget,
+} from '../lib/bookActions';
 import { copyTextToClipboard } from '../lib/clipboard';
 import { getLocalDateKey } from '../lib/dateUtils';
-import { getBookPdfAsset, getLocalAudioTracks, useLibraryManifest } from '../lib/libraryManifest';
+import { getLocalAudioTracks, useLibraryManifest } from '../lib/libraryManifest';
+import { useLocalMediaIndex } from '../lib/localPdfStore';
 import { clearBookPageSnapshots, restoreBookPageSnapshots } from '../lib/pdfReaderState';
 import { computeDailyGoalStatus } from '../lib/recordSafety';
 import {
@@ -234,21 +241,26 @@ export function TodayView({
   const todayKey = getLocalDateKey();
   const ability = getLanguageAbilitySnapshot(state);
   const { manifest: libraryManifest } = useLibraryManifest();
-  const { playTrack: playLocalAudio } = useLocalAudioActions();
+  const { items: localMediaItems } = useLocalMediaIndex();
+  const { toggle: toggleLocalAudio } = useLocalAudioActions();
+  const { currentTrack: playingLocalTrack, isPlaying: isLocalAudioPlaying } = useLocalAudioMeta();
   const activeReadingBooks = getActiveReadingBooks(state.books);
   const currentBook = activeReadingBooks[0] ?? null;
   const currentCompletedCount = currentBook ? getBookCompletedCount(currentBook) : 0;
   const isCurrentRereading = Boolean(currentBook && currentCompletedCount >= 1);
   const recommendedBook = currentBook ? null : recommendNextBook(state.books, ability.fvrTargetLexile);
   const displayBook = currentBook ?? recommendedBook;
-  const displayHasPdf = Boolean(displayBook && getBookPdfAsset(libraryManifest, displayBook.id));
+  const displayHasPdf = Boolean(
+    displayBook && resolveBookMediaAvailability(displayBook, libraryManifest, localMediaItems).localPdf
+  );
   const displayAction = displayBook ? resolveBookPrimaryAction(displayBook, displayHasPdf) : null;
 
-  /** 全站统一阅读意图：有内置 PDF 直接打开阅读器，无 PDF 则设为当前读 */
+  /** 全站统一阅读意图：有可读 PDF（内置/云端/本机）直接打开阅读器，否则设为当前读 */
   const runBookPrimaryAction = (bookId: string) => {
     const target = state.books.find((b) => b.id === bookId);
     if (!target) return;
-    const action = resolveBookPrimaryAction(target, Boolean(getBookPdfAsset(libraryManifest, target.id)));
+    const hasPdf = resolveBookMediaAvailability(target, libraryManifest, localMediaItems).localPdf;
+    const action = resolveBookPrimaryAction(target, hasPdf);
     if (action.isStatic) return;
     if (action.opensReader) onOpenReader(target.id);
     else onStartReading(target.id);
@@ -262,6 +274,9 @@ export function TodayView({
     { estimatedLexile: ability.fvrTargetLexile, customTopics: state.customTopics }
   );
   const pairedLocalTrack = listeningTarget?.tab === 'local' ? listeningTarget.track ?? null : null;
+  const isPairedLocalPlaying = Boolean(
+    pairedLocalTrack && playingLocalTrack?.id === pairedLocalTrack.id && isLocalAudioPlaying
+  );
 
   const todayMinutes = getTodayMinutes(state.logs, todayKey);
   const goalStatus = computeDailyGoalStatus(
@@ -1050,12 +1065,12 @@ export function TodayView({
               {pairedLocalTrack && (
                 <button
                   type="button"
-                  onClick={() => playLocalAudio(pairedLocalTrack)}
+                  onClick={() => toggleLocalAudio(pairedLocalTrack)}
                   className="min-h-[38px] px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95"
                   style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  <span>播放配套音频</span>
+                  {isPairedLocalPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  <span>{isPairedLocalPlaying ? '暂停配套音频' : '播放配套音频'}</span>
                 </button>
               )}
               <button

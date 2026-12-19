@@ -12,13 +12,15 @@ import {
 import { formatBookLexile } from '../data/rulesAndMilestones';
 import {
   getCommandPaletteBookActionLabel,
+  resolveBookMediaAvailability,
   resolveBookPrimaryAction,
   resolveListeningTarget,
   type ListeningFocusTarget,
 } from '../lib/bookActions';
 import { getLocalDateKey } from '../lib/dateUtils';
 import { closeDialogWithMotion, prepareDialogOpen } from '../lib/dialogMotion';
-import { getBookPdfAsset, getLocalAudioTracks, useLibraryManifest } from '../lib/libraryManifest';
+import { getLocalAudioTracks, useLibraryManifest } from '../lib/libraryManifest';
+import { useLocalMediaIndex } from '../lib/localPdfStore';
 import { documentHasOpenDialog } from '../lib/modalLayer';
 import { getActiveReadingBooks, recommendNextBook } from '../lib/metrics';
 import type { BookItem, LexiScopeState } from '../types/lexiscope';
@@ -70,6 +72,7 @@ export function CommandPalette({
   onNotify,
 }: CommandPaletteProps) {
   const { manifest } = useLibraryManifest();
+  const { items: localMediaItems } = useLocalMediaIndex();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const pressedOutsideRef = useRef(false);
@@ -264,7 +267,7 @@ export function CommandPalette({
         .slice(0, 6);
 
       for (const book of matchedBooks) {
-        const hasPdf = Boolean(getBookPdfAsset(manifest, book.id));
+        const hasPdf = resolveBookMediaAvailability(book, manifest, localMediaItems).localPdf;
         const action = resolveBookPrimaryAction(book, hasPdf);
         const actionLabel = getCommandPaletteBookActionLabel(action);
         list.push({

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getSyncSocketRetryDelay,
   getSyncStatusText,
+  reconcileRemoteBroadcast,
   resolveInitialAccountState,
   statesEqual,
 } from '../accountSync';
@@ -139,5 +140,39 @@ describe('accountSync', () => {
     expect(getSyncStatusText({ ...base, phase: 'connecting' })).toBe('正在连接…');
     expect(getSyncStatusText({ ...base, phase: 'offline', realtimeConnected: false })).toBe('离线，重连中…');
     expect(getSyncStatusText({ ...base, phase: 'error', error: '网络连接失败' })).toBe('网络连接失败');
+  });
+
+  it('reconcileRemoteBroadcast：保留未推送的本地改动并将基线更新为远端确认态', () => {
+    const baseline = mergeSeedData(withProgress(createDefaultState(), 10, 1000));
+    const localChanged = {
+      ...baseline,
+      logs: [{ id: 'log-local-unsynced', date: '2026-12-20', type: 'reading' as const, durationMinutes: 15, createdAt: 3000 }],
+    };
+    const remoteChanged = {
+      ...baseline,
+      logs: [{ id: 'log-remote-new', date: '2026-12-20', type: 'listening' as const, durationMinutes: 10, createdAt: 2500 }],
+    };
+
+    // 无本地改动时直接采纳远端
+    const clean = reconcileRemoteBroadcast({
+      localState: baseline,
+      lastSyncedState: baseline,
+      remoteState: remoteChanged,
+    });
+    expect(clean.needsPush).toBe(false);
+    expect(clean.nextState).toBe(remoteChanged);
+    expect(clean.nextBaseline).toBe(remoteChanged);
+
+    // 有本地未推送改动时合并双方并保持基线为远端态
+    const dirty = reconcileRemoteBroadcast({
+      localState: localChanged,
+      lastSyncedState: baseline,
+      remoteState: remoteChanged,
+    });
+    expect(dirty.needsPush).toBe(true);
+    expect(dirty.nextBaseline).toBe(remoteChanged);
+    const ids = dirty.nextState.logs.map((l) => l.id);
+    expect(ids).toContain('log-local-unsynced');
+    expect(ids).toContain('log-remote-new');
   });
 });

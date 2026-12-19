@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { BookMarked, Check, Cloud, Loader2, RefreshCw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { GOLDEN_RULES } from '../data/rulesAndMilestones';
 import { useFeedback } from '../feedback/FeedbackProvider';
@@ -37,7 +37,7 @@ interface SettingsHubDialogProps {
   account: AccountSyncSnapshot;
   isSyncing: boolean;
   onClose: () => void;
-  onUpdateProfile: (patch: ProfilePatch) => void;
+  onUpdateProfile: (patch: ProfilePatch, now?: number) => void;
   onAddCustomTopic: (topic: Omit<CustomTopicDef, 'key' | 'createdAt'>) => void;
   onDeleteCustomTopic: (key: string) => void;
   onLogin: (username: string, password: string) => Promise<SyncActionResult>;
@@ -45,6 +45,7 @@ interface SettingsHubDialogProps {
   onLogout: () => Promise<void>;
   onSyncNow: (overrideState?: LexiScopeState) => Promise<SyncActionResult>;
   onImportState: (nextState: LexiScopeState) => void;
+  onOpenLibraryManager?: () => void;
 }
 
 const QUICK_BIAS_TESTS = [
@@ -82,6 +83,7 @@ export function SettingsHubDialog({
   onLogout,
   onSyncNow,
   onImportState,
+  onOpenLibraryManager,
 }: SettingsHubDialogProps) {
   const { notify } = useFeedback();
   const calibrationFormId = useId();
@@ -114,8 +116,35 @@ export function SettingsHubDialog({
 
   const initialBiasRef = useRef(liveAbility.fvrBias);
   const prevOpenRef = useRef(false);
+  const prevAccountIdRef = useRef<string | null>(account.user?.id ?? null);
+  const prevLastSyncedAtRef = useRef<number | undefined>(account.lastSyncedAt);
   const tipTimerRef = useRef<number | null>(null);
   const pendingSyncStateRef = useRef<LexiScopeState | null>(null);
+
+  const resetCalibrationDrafts = useCallback(
+    (targetState: LexiScopeState) => {
+      const cfg = targetState.profile.ieltsConfig ?? createDefaultIeltsConfig();
+      const snap = getLanguageAbilitySnapshot(targetState);
+      initialBiasRef.current = snap.fvrBias;
+      setBaselineIeltsDraft(formatBaselineDraft(cfg.baselineIelts));
+      setAbilityLexileDraft(String(snap.baselineAbilityLexile));
+      setReadGoalDraft(String(targetState.profile.dailyReadGoalMin));
+      setListenGoalDraft(String(targetState.profile.dailyListenGoalMin));
+      setBiasDraft(snap.fvrBias);
+      setSelectedQuickDelta(null);
+      setAnchorTimestampDraft(cfg.anchorTimestamp);
+      setIeltsEnabled(cfg.enabled);
+      setBaselineIelts(cfg.baselineIelts);
+      setAbilityLexile(snap.baselineAbilityLexile);
+      setErrors({});
+      setSavedTip('');
+      setSyncPhase('idle');
+      setSyncError('');
+      pendingSyncStateRef.current = null;
+      clearTipTimer();
+    },
+    []
+  );
 
   const clearTipTimer = () => {
     if (tipTimerRef.current !== null) {
@@ -137,28 +166,12 @@ export function SettingsHubDialog({
       return;
     }
     prevOpenRef.current = true;
-    const cfg = state.profile.ieltsConfig ?? createDefaultIeltsConfig();
-    const snap = getLanguageAbilitySnapshot(state);
-    initialBiasRef.current = snap.fvrBias;
+    prevAccountIdRef.current = account.user?.id ?? null;
+    prevLastSyncedAtRef.current = account.lastSyncedAt;
     setTab(initialTab);
     setSessionKey((k) => k + 1);
-    setBaselineIeltsDraft(formatBaselineDraft(cfg.baselineIelts));
-    setAbilityLexileDraft(String(snap.baselineAbilityLexile));
-    setReadGoalDraft(String(state.profile.dailyReadGoalMin));
-    setListenGoalDraft(String(state.profile.dailyListenGoalMin));
-    setBiasDraft(snap.fvrBias);
-    setSelectedQuickDelta(null);
-    setAnchorTimestampDraft(cfg.anchorTimestamp);
-    setIeltsEnabled(cfg.enabled);
-    setBaselineIelts(cfg.baselineIelts);
-    setAbilityLexile(snap.baselineAbilityLexile);
-    setErrors({});
-    setSavedTip('');
-    setSyncPhase('idle');
-    setSyncError('');
     setAiDirty(false);
-    pendingSyncStateRef.current = null;
-    clearTipTimer();
+    resetCalibrationDrafts(state);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialTab]);
 
@@ -174,6 +187,7 @@ export function SettingsHubDialog({
       : null;
 
   const isConnected = Boolean(account.user);
+  const isSyncBusy = syncPhase === 'syncing' || isSyncing || account.phase === 'connecting';
 
   const baseParsed = parseDecimalDraft(baselineIeltsDraft, {
     min: 3,
@@ -205,6 +219,29 @@ export function SettingsHubDialog({
     biasDraft !== liveAbility.fvrBias ||
     anchorTimestampDraft !== ieltsConfig.anchorTimestamp ||
     ieltsEnabled !== ieltsConfig.enabled;
+
+  // 弹窗保持打开期间若完成账号切换或首次云端对齐，且当前无未保存草稿，则刷新草稿到最新账号数据
+  const currentAccountId = account.user?.id ?? null;
+  useEffect(() => {
+    if (!open) {
+      prevAccountIdRef.current = currentAccountId;
+      prevLastSyncedAtRef.current = account.lastSyncedAt;
+      return;
+    }
+    const accountChanged = prevAccountIdRef.current !== currentAccountId;
+    const initialSyncJustFinished =
+      prevLastSyncedAtRef.current === undefined && account.lastSyncedAt !== undefined;
+    prevAccountIdRef.current = currentAccountId;
+    prevLastSyncedAtRef.current = account.lastSyncedAt;
+
+    if (accountChanged) {
+      setSessionKey((k) => k + 1);
+      setAiDirty(false);
+      resetCalibrationDrafts(state);
+    } else if (initialSyncJustFinished && !calibrationDirty) {
+      resetCalibrationDrafts(state);
+    }
+  }, [open, currentAccountId, account.lastSyncedAt, calibrationDirty, resetCalibrationDrafts, state]);
 
   const handleSelectBaselineIelts = (nextIelts: number) => {
     setBaselineIelts(nextIelts);
@@ -366,7 +403,7 @@ export function SettingsHubDialog({
   };
 
   const handleRetrySync = async () => {
-    if (syncPhase === 'syncing' || isSyncing) return;
+    if (isSyncBusy) return;
     setSyncPhase('syncing');
     setSyncError('');
     setSavedTip('已保存，正在同步…');
@@ -382,7 +419,7 @@ export function SettingsHubDialog({
 
   const handleSaveCalibration = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (syncPhase === 'syncing') return;
+    if (isSyncBusy) return;
 
     const baseRes = parseDecimalDraft(baselineIeltsDraft, { min: 3, max: 8.5, label: '雅思基准' });
     const lexRes = parseDecimalDraft(abilityLexileDraft, {
@@ -427,9 +464,10 @@ export function SettingsHubDialog({
         anchorTimestamp: anchorTimestampDraft,
       },
     };
-    const nextState = applyProfilePatch(state, patch);
+    const now = Date.now();
+    const nextState = applyProfilePatch(state, patch, now);
     pendingSyncStateRef.current = nextState;
-    onUpdateProfile(patch);
+    onUpdateProfile(patch, now);
 
     if (!isConnected) {
       notify('已保存能力与目标设置');
@@ -494,18 +532,20 @@ export function SettingsHubDialog({
             <button
               type="submit"
               form={calibrationFormId}
-              disabled={syncPhase === 'syncing' || isSyncing}
+              disabled={isSyncBusy}
               className="px-5 py-2 rounded-full text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }}
             >
-              {(syncPhase === 'syncing' || (isSyncing && isConnected)) && (
+              {(syncPhase === 'syncing' || ((isSyncing || account.phase === 'connecting') && isConnected)) && (
                 <Loader2 className="w-4 h-4 animate-spin" />
               )}
               <span>
                 {isConnected
                   ? syncPhase === 'syncing'
                     ? '正在同步…'
-                    : '保存并同步'
+                    : account.phase === 'connecting'
+                      ? '正在连接…'
+                      : '保存并同步'
                   : '保存'}
               </span>
             </button>
@@ -550,7 +590,7 @@ export function SettingsHubDialog({
         </div>
 
         {/* Tab 1：同步与本地 JSON 备份（保持挂载，切换标签不丢草稿） */}
-        <div hidden={tab !== 'sync'}>
+        <div hidden={tab !== 'sync'} className="space-y-3">
           <SyncAndBackupPanel
             key={`sync-${sessionKey}`}
             state={state}
@@ -563,6 +603,17 @@ export function SettingsHubDialog({
             onSyncNow={() => onSyncNow()}
             onImportState={onImportState}
           />
+          {onOpenLibraryManager && (
+            <button
+              type="button"
+              onClick={onOpenLibraryManager}
+              className="w-full py-2.5 px-4 rounded-2xl text-xs font-semibold editorial-subtle flex items-center justify-between cursor-pointer hover:opacity-85"
+              style={{ color: 'var(--accent-ocean)' }}
+            >
+              <span>前往「书库管理」（云端文件 / 仓库重装 / 回收站）</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          )}
         </div>
 
         {/* Tab 2：统一语言能力档案 */}

@@ -3,14 +3,21 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import { useLocalAudioActions } from '../audio/LocalAudioProvider';
 import { FeedbackViewport, useFeedbackHost } from '../feedback/FeedbackProvider';
+import { resolveBookAudioTrack } from '../lib/bookActions';
 import {
-  getBookAudioTrack,
   getBookPdfAsset,
   toLibraryAssetUrl,
   useLibraryManifest,
   type LibraryAudioTrack,
 } from '../lib/libraryManifest';
-import { fetchLibraryPdfBytes, openPdfDocumentFromBytes } from '../lib/pdfjs';
+import { getLocalPdfBytes, useLocalMediaIndex } from '../lib/localPdfStore';
+import { fetchCloudPdfBytes } from '../lib/mediaApi';
+import {
+  fetchLibraryPdfBytes,
+  getPdfFromMemoryCache,
+  openPdfDocumentFromBytes,
+  putPdfInMemoryCache,
+} from '../lib/pdfjs';
 import { computePageProgress, secondsToSessionMinutes } from '../lib/readerSession';
 import type { BookItem, ReadingFeeling } from '../types/lexiscope';
 import { FeelingChoiceGrid } from './FeelingFeedbackBar';
@@ -70,11 +77,15 @@ export function BookReader({
   onNotify,
 }: BookReaderProps) {
   const { status: manifestStatus, manifest } = useLibraryManifest();
+  const { ready: localMediaReady, items: localMediaItems } = useLocalMediaIndex();
   const bookId = book.id;
   const pdfAsset = getBookPdfAsset(manifest, bookId);
-  const audioTrack = getBookAudioTrack(manifest, bookId);
+  const audioTrack = resolveBookAudioTrack(book, manifest, localMediaItems);
   const pdfPath = pdfAsset?.pdf ?? null;
   const pdfUrl = pdfPath ? toLibraryAssetUrl(pdfPath) : null;
+  const hasCloudPdf = Boolean(book.cloudPdf);
+  const localPdfMeta = localMediaItems[`pdf:${bookId}`];
+  const hasLocalPdf = Boolean(localPdfMeta);
 
   const dialogRef = useRef<HTMLDialogElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -149,15 +160,11 @@ export function BookReader({
     };
   }, [pauseLocalAudio, resetLocalAudioSession]);
 
-  // 加载 PDF 字节并打开文档
+  // 三层 PDF 加载状态机：1) 内存 LRU → 2) 本机 IndexedDB → 3a) 云端 R2 / 3b) 仓库内置
   useEffect(() => {
-    if (manifestStatus === 'loading') {
+    const canWaitForSources = !localMediaReady && !hasCloudPdf && !pdfPath && manifestStatus === 'loading';
+    if (canWaitForSources || (!hasLocalPdf && !hasCloudPdf && manifestStatus === 'loading')) {
       setLoadState('waiting');
-      return;
-    }
-    if (manifestStatus === 'missing' || !pdfPath) {
-      setLoadState('error');
-      setErrorMessage('未找到这本书的内置 PDF 文件。请先运行 npm run library:sync 同步书库后刷新页面。');
       return;
     }
 
@@ -175,14 +182,61 @@ export function BookReader({
 
     (async () => {
       try {
-        const url = toLibraryAssetUrl(pdfPath);
-        const bytes = await fetchLibraryPdfBytes(url, {
-          signal: controller.signal,
-          onProgress: (percent) => {
-            if (!disposed) setLoadProgress(percent);
-          },
-        });
-        if (disposed) return;
+        let bytes: Uint8Array | null = null;
+        const bookCacheKey = `book:${bookId}`;
+
+        // 1. 内存 LRU 缓存（含 .slice() 独立副本）
+        bytes = getPdfFromMemoryCache(bookCacheKey);
+        if (!bytes && pdfUrl) {
+          bytes = getPdfFromMemoryCache(pdfUrl);
+        }
+        if (bytes) {
+          if (!disposed) setLoadProgress(100);
+        }
+
+        // 2. 本机 IndexedDB（user-upload / repo-cache 离线秒开）
+        if (!bytes) {
+          const localBytes = await getLocalPdfBytes(bookId);
+          if (disposed) return;
+          if (localBytes && localBytes.byteLength > 0) {
+            putPdfInMemoryCache(bookCacheKey, localBytes);
+            bytes = localBytes.slice();
+            setLoadProgress(100);
+          }
+        }
+
+        // 3a. 云端 R2 私有 PDF
+        if (!bytes && hasCloudPdf) {
+          bytes = await fetchCloudPdfBytes(bookId, {
+            signal: controller.signal,
+            onProgress: (percent) => {
+              if (!disposed) setLoadProgress(percent);
+            },
+          });
+          if (disposed) return;
+          putPdfInMemoryCache(bookCacheKey, bytes);
+        }
+
+        // 3b. 仓库内置 PDF
+        if (!bytes && pdfPath) {
+          const url = toLibraryAssetUrl(pdfPath);
+          bytes = await fetchLibraryPdfBytes(url, {
+            signal: controller.signal,
+            onProgress: (percent) => {
+              if (!disposed) setLoadProgress(percent);
+            },
+          });
+          if (disposed) return;
+        }
+
+        if (!bytes) {
+          if (!localMediaReady || manifestStatus === 'loading') {
+            if (!disposed) setLoadState('waiting');
+            return;
+          }
+          throw new Error('未找到这本书的 PDF 文件，请前往「书库管理 → 实际文件与云端存储」上传或重新加载。');
+        }
+
         const doc = await openPdfDocumentFromBytes(bytes);
         if (disposed) {
           void doc.loadingTask.destroy().catch(() => {});
@@ -210,7 +264,7 @@ export function BookReader({
       if (docTokenRef.current === token) docTokenRef.current += 1;
       if (loadedDoc) void loadedDoc.loadingTask.destroy().catch(() => {});
     };
-  }, [manifestStatus, pdfPath, bookId, reloadToken]);
+  }, [manifestStatus, localMediaReady, hasLocalPdf, hasCloudPdf, pdfPath, pdfUrl, bookId, reloadToken]);
 
   const finishAndClose = () => {
     if (closingRef.current) return;
@@ -394,6 +448,7 @@ export function BookReader({
             )}
             <button
               type="button"
+              tabIndex={-1}
               onClick={finishAndClose}
               className="mt-1 min-h-[36px] cursor-pointer rounded-full px-4 text-xs font-medium underline underline-offset-2"
               style={{ color: 'var(--reader-text-secondary)' }}

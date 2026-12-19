@@ -10,6 +10,7 @@ import {
 import type { FeedbackInput } from '../feedback/feedbackQueue';
 import {
   getSyncSocketRetryDelay,
+  reconcileRemoteBroadcast,
   resolveInitialAccountState,
   statesEqual,
 } from '../lib/accountSync';
@@ -108,6 +109,7 @@ export function useAccountSync({
   const pushTimerRef = useRef<number | null>(null);
   const pushInFlightRef = useRef<Promise<SyncActionResult> | null>(null);
   const queuedPushStateRef = useRef<LexiScopeState | null>(null);
+  const queuedPushResolversRef = useRef<Array<(result: SyncActionResult) => void>>([]);
 
   stateRef.current = state;
   setStateRef.current = setState;
@@ -116,16 +118,39 @@ export function useAccountSync({
   phaseRef.current = phase;
   realtimeConnectedRef.current = realtimeConnected;
 
-  /** 应用与服务端一致的状态：记录基准引用，自动推送 effect 据此跳过回环 */
-  const applySyncedState = useCallback((nextState: LexiScopeState) => {
-    if (statesEqual(stateRef.current, nextState)) {
-      lastSyncedStateRef.current = stateRef.current;
-      return;
-    }
-    lastSyncedStateRef.current = nextState;
-    stateRef.current = nextState;
-    setStateRef.current(nextState);
+  const flushQueuedResolvers = useCallback((result: SyncActionResult) => {
+    const resolvers = queuedPushResolversRef.current;
+    if (resolvers.length === 0) return;
+    queuedPushResolversRef.current = [];
+    for (const resolve of resolvers) resolve(result);
   }, []);
+
+  /**
+   * 应用页面状态并显式记录服务端已确认基线：
+   * - baselineState 必须为服务端确认态（而不是未推送的本地合并态），以便自动推送正确识别脏数据
+   */
+  const applyStateWithBaseline = useCallback(
+    (nextState: LexiScopeState, baselineState: LexiScopeState) => {
+      if (statesEqual(stateRef.current, nextState)) {
+        lastSyncedStateRef.current = statesEqual(stateRef.current, baselineState)
+          ? stateRef.current
+          : baselineState;
+        return;
+      }
+      lastSyncedStateRef.current = baselineState;
+      stateRef.current = nextState;
+      setStateRef.current(nextState);
+    },
+    []
+  );
+
+  /** 应用与服务端一致的状态：记录基准引用，自动推送 effect 据此跳过回环 */
+  const applySyncedState = useCallback(
+    (nextState: LexiScopeState) => {
+      applyStateWithBaseline(nextState, nextState);
+    },
+    [applyStateWithBaseline]
+  );
 
   const clearTimers = useCallback(() => {
     if (reconnectTimerRef.current !== null) {
@@ -176,6 +201,8 @@ export function useAccountSync({
       syncReadyRef.current = false;
       lastSyncedStateRef.current = null;
       lastRevisionRef.current = 0;
+      queuedPushStateRef.current = null;
+      flushQueuedResolvers({ ok: false, error: message });
       clearSession();
       sessionRef.current = null;
       setSession(null);
@@ -183,7 +210,7 @@ export function useAccountSync({
       setError(undefined);
       notifyRef.current({ message, tone: 'error' });
     },
-    [clearTimers, stopSocket]
+    [clearTimers, flushQueuedResolvers, stopSocket]
   );
 
   const scheduleReconnect = useCallback(() => {
@@ -203,7 +230,9 @@ export function useAccountSync({
       if (!activeSession) return { ok: false, error: '请先登录账号' };
       if (pushInFlightRef.current) {
         queuedPushStateRef.current = targetState;
-        return pushInFlightRef.current;
+        return new Promise<SyncActionResult>((resolve) => {
+          queuedPushResolversRef.current.push(resolve);
+        });
       }
 
       const run = async (): Promise<SyncActionResult> => {
@@ -218,10 +247,10 @@ export function useAccountSync({
           setError(undefined);
           setPhase('synced');
 
-          // 推送在途期间本机又有新改动：与响应合并，保留最新改动并排队补推
+          // 推送在途期间本机又有新改动：基线保持为服务端已确认态，并合并最新改动排队补推
           if (!statesEqual(stateRef.current, targetState)) {
             const mergedWithLatest = mergeLexiScopeStates(stateRef.current, result.state);
-            applySyncedState(mergedWithLatest);
+            applyStateWithBaseline(mergedWithLatest, result.state);
             queuedPushStateRef.current = mergedWithLatest;
           } else {
             applySyncedState(result.state);
@@ -243,41 +272,54 @@ export function useAccountSync({
         pushInFlightRef.current = null;
         const queued = queuedPushStateRef.current;
         queuedPushStateRef.current = null;
+        const waitingResolvers = queuedPushResolversRef.current;
+        queuedPushResolversRef.current = [];
+
         if (queued && sessionRef.current) {
-          void doPush(queued);
+          void doPush(queued).then((nextResult) => {
+            for (const resolve of waitingResolvers) resolve(nextResult);
+          });
+        } else if (waitingResolvers.length > 0) {
+          const fallback: SyncActionResult = { ok: false, error: '已退出登录' };
+          for (const resolve of waitingResolvers) resolve(fallback);
         }
       });
       pushInFlightRef.current = promise;
       return promise;
     },
-    [applySyncedState, handleAuthExpired]
+    [applyStateWithBaseline, applySyncedState, handleAuthExpired]
   );
 
   const reconcile = useCallback(async () => {
-    if (!sessionRef.current) return;
+    const activeSession = sessionRef.current;
+    if (!activeSession) return;
     try {
       const remote = await fetchRemoteState();
+      if (sessionRef.current?.user.id !== activeSession.user.id) return;
       const local = stateRef.current;
       const normalizedRemote = remote.state ? mergeSeedData(remote.state) : null;
 
       if (lastSyncedStateRef.current === null) {
-        // 本会话尚未成功同步过（如启动时断网）：按同账号合并规则对齐
+        // 本会话尚未成功同步过（如启动时断网）：严格遵循首登迁移 / 切换账号隔离规则
+        const { nextState, shouldPush } = resolveInitialAccountState({
+          localState: local,
+          remoteState: normalizedRemote,
+          lastAccountId: loadLastAccountId(),
+          userId: activeSession.user.id,
+        });
+        saveLastAccountId(activeSession.user.id);
+        lastRevisionRef.current = remote.revision;
+        if (remote.updatedAt) setLastSyncedAt(remote.updatedAt);
         if (normalizedRemote) {
-          const merged = mergeLexiScopeStates(local, normalizedRemote);
-          lastRevisionRef.current = remote.revision;
-          if (remote.updatedAt) setLastSyncedAt(remote.updatedAt);
-          applySyncedState(merged);
-          syncReadyRef.current = true;
-          if (!statesEqual(merged, normalizedRemote)) {
-            await doPush(merged);
-          } else if (phaseRef.current !== 'syncing') {
-            setPhase('synced');
-          }
+          applyStateWithBaseline(nextState, normalizedRemote);
         } else {
-          lastRevisionRef.current = 0;
-          lastSyncedStateRef.current = local;
-          syncReadyRef.current = true;
-          await doPush(local);
+          applySyncedState(nextState);
+        }
+        syncReadyRef.current = true;
+        if (shouldPush) {
+          await doPush(nextState);
+        } else if (phaseRef.current !== 'syncing') {
+          setPhase('synced');
         }
         return;
       }
@@ -285,11 +327,14 @@ export function useAccountSync({
       if (normalizedRemote && remote.revision > lastRevisionRef.current) {
         lastRevisionRef.current = remote.revision;
         if (remote.updatedAt) setLastSyncedAt(remote.updatedAt);
-        const hasLocalChanges = !statesEqual(local, lastSyncedStateRef.current);
-        const next = hasLocalChanges ? mergeLexiScopeStates(local, normalizedRemote) : normalizedRemote;
-        applySyncedState(next);
-        if (hasLocalChanges && !statesEqual(next, normalizedRemote)) {
-          await doPush(next);
+        const aligned = reconcileRemoteBroadcast({
+          localState: local,
+          lastSyncedState: lastSyncedStateRef.current,
+          remoteState: normalizedRemote,
+        });
+        applyStateWithBaseline(aligned.nextState, aligned.nextBaseline);
+        if (aligned.needsPush) {
+          await doPush(aligned.nextState);
         }
       } else if (!statesEqual(local, lastSyncedStateRef.current)) {
         // 本机离线期间有改动，补推
@@ -301,7 +346,7 @@ export function useAccountSync({
         handleAuthExpired(err.message);
       }
     }
-  }, [applySyncedState, doPush, handleAuthExpired]);
+  }, [applyStateWithBaseline, applySyncedState, doPush, handleAuthExpired]);
 
   const connectSocket = useCallback(async () => {
     if (!sessionRef.current) return;
@@ -334,6 +379,7 @@ export function useAccountSync({
       };
       ws.onmessage = (event) => {
         if (generation !== wsGenerationRef.current) return;
+        if (!syncReadyRef.current) return;
         try {
           const msg = JSON.parse(String(event.data)) as StateBroadcastMessage;
           if (msg.type !== 'state' || typeof msg.revision !== 'number' || !msg.state) return;
@@ -341,7 +387,13 @@ export function useAccountSync({
           if (msg.revision <= lastRevisionRef.current) return;
           lastRevisionRef.current = msg.revision;
           if (typeof msg.updatedAt === 'number') setLastSyncedAt(msg.updatedAt);
-          applySyncedState(mergeSeedData(msg.state));
+          const normalizedRemote = mergeSeedData(msg.state);
+          const aligned = reconcileRemoteBroadcast({
+            localState: stateRef.current,
+            lastSyncedState: lastSyncedStateRef.current,
+            remoteState: normalizedRemote,
+          });
+          applyStateWithBaseline(aligned.nextState, aligned.nextBaseline);
           setError(undefined);
           setPhase('synced');
         } catch {
@@ -376,11 +428,11 @@ export function useAccountSync({
       setRealtimeConnected(false);
       scheduleReconnect();
     }
-  }, [applySyncedState, handleAuthExpired, reconcile, scheduleReconnect, stopSocket]);
+  }, [applyStateWithBaseline, handleAuthExpired, reconcile, scheduleReconnect, stopSocket]);
   connectSocketRef.current = connectSocket;
 
   const runInitialSync = useCallback(
-    async (userId: string) => {
+    async (userId: string): Promise<SyncActionResult> => {
       const runId = syncRunIdRef.current + 1;
       syncRunIdRef.current = runId;
       syncReadyRef.current = false;
@@ -388,32 +440,41 @@ export function useAccountSync({
       setError(undefined);
       try {
         const remote = await fetchRemoteState();
-        if (runId !== syncRunIdRef.current) return;
+        if (runId !== syncRunIdRef.current) return { ok: false, error: '同步已取消' };
         const local = stateRef.current;
+        const normalizedRemote = remote.state ? mergeSeedData(remote.state) : null;
         const { nextState, shouldPush } = resolveInitialAccountState({
           localState: local,
-          remoteState: remote.state ? mergeSeedData(remote.state) : null,
+          remoteState: normalizedRemote,
           lastAccountId: loadLastAccountId(),
           userId,
         });
         saveLastAccountId(userId);
         lastRevisionRef.current = remote.revision;
         if (remote.updatedAt) setLastSyncedAt(remote.updatedAt);
-        applySyncedState(nextState);
+        if (normalizedRemote) {
+          applyStateWithBaseline(nextState, normalizedRemote);
+        } else {
+          applySyncedState(nextState);
+        }
         syncReadyRef.current = true;
         if (shouldPush) {
-          await doPush(nextState);
-        } else {
-          setPhase('synced');
+          const pushResult = await doPush(nextState);
+          if (runId === syncRunIdRef.current && sessionRef.current) {
+            void connectSocketRef.current();
+          }
+          return pushResult;
         }
+        setPhase('synced');
         if (runId === syncRunIdRef.current && sessionRef.current) {
           void connectSocketRef.current();
         }
+        return { ok: true };
       } catch (err) {
-        if (runId !== syncRunIdRef.current) return;
+        if (runId !== syncRunIdRef.current) return { ok: false, error: '同步已取消' };
         if (err instanceof SyncApiError && err.status === 401) {
           handleAuthExpired(err.message);
-          return;
+          return { ok: false, error: err.message };
         }
         const message = err instanceof Error ? err.message : '连接同步服务失败';
         setError(message);
@@ -423,15 +484,18 @@ export function useAccountSync({
         if (sessionRef.current) {
           void connectSocketRef.current();
         }
+        return { ok: false, error: message };
       }
     },
-    [applySyncedState, doPush, handleAuthExpired]
+    [applyStateWithBaseline, applySyncedState, doPush, handleAuthExpired]
   );
 
   const performAuth = useCallback(
     async (mode: 'login' | 'register', username: string, password: string): Promise<SyncActionResult> => {
       const trimmed = username.trim();
       if (!trimmed || !password) return { ok: false, error: '请输入用户名和密码' };
+      stopSocket();
+      clearTimers();
       setPhase('connecting');
       setError(undefined);
       try {
@@ -443,15 +507,21 @@ export function useAccountSync({
         setSession(nextSession);
         lastSyncedStateRef.current = null;
         lastRevisionRef.current = 0;
-        await runInitialSync(nextSession.user.id);
-        // 先落盘同步后的状态，再整页刷新，确保所有视图都以账号数据重新加载
-        saveState(stateRef.current);
-        notifyRef.current({
-          message: mode === 'register' ? `已注册并登录：${nextSession.user.username}` : `已登录：${nextSession.user.username}`,
-          tone: 'success',
-        });
-        if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
-          window.location.reload();
+        const syncResult = await runInitialSync(nextSession.user.id);
+        if (syncResult.ok) {
+          saveState(stateRef.current);
+          notifyRef.current({
+            message:
+              mode === 'register'
+                ? `已注册并登录：${nextSession.user.username}`
+                : `已登录：${nextSession.user.username}`,
+            tone: 'success',
+          });
+        } else {
+          notifyRef.current({
+            message: `已登录 ${nextSession.user.username}，当前离线，网络恢复后将自动同步`,
+            tone: 'info',
+          });
         }
         return { ok: true };
       } catch (err) {
@@ -461,7 +531,7 @@ export function useAccountSync({
         return { ok: false, error: message };
       }
     },
-    [runInitialSync]
+    [clearTimers, runInitialSync, stopSocket]
   );
 
   const login = useCallback(
@@ -481,6 +551,8 @@ export function useAccountSync({
     syncReadyRef.current = false;
     lastSyncedStateRef.current = null;
     lastRevisionRef.current = 0;
+    queuedPushStateRef.current = null;
+    flushQueuedResolvers({ ok: false, error: '已退出登录' });
     sessionRef.current = null;
     setSession(null);
     setPhase('signed-out');
@@ -488,16 +560,32 @@ export function useAccountSync({
     setLastSyncedAt(undefined);
     await logoutAccount();
     notifyRef.current({ message: '已退出登录，本机数据保留', tone: 'info' });
-  }, [clearTimers, stopSocket]);
+  }, [clearTimers, flushQueuedResolvers, stopSocket]);
 
   const syncNow = useCallback(
     async (overrideState?: LexiScopeState): Promise<SyncActionResult> => {
-      if (!sessionRef.current) return { ok: false, error: '请先登录账号' };
+      const activeSession = sessionRef.current;
+      if (!activeSession) return { ok: false, error: '请先登录账号' };
+      if (!syncReadyRef.current) {
+        if (!overrideState) {
+          return runInitialSync(activeSession.user.id);
+        }
+        if (loadLastAccountId() !== activeSession.user.id) {
+          const initialResult = await runInitialSync(activeSession.user.id);
+          if (!initialResult.ok) return initialResult;
+          const merged = mergeLexiScopeStates(overrideState, stateRef.current);
+          stateRef.current = merged;
+          setStateRef.current(merged);
+          return doPush(merged);
+        }
+        stateRef.current = overrideState;
+        syncReadyRef.current = true;
+        return doPush(overrideState);
+      }
       if (overrideState) stateRef.current = overrideState;
-      syncReadyRef.current = true;
       return doPush(overrideState ?? stateRef.current);
     },
-    [doPush]
+    [doPush, runInitialSync]
   );
 
   // 本地改动防抖自动推送
@@ -574,13 +662,49 @@ export function useAccountSync({
       void connectSocketRef.current();
     };
 
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== 'lexiscope:session') return;
+      const next = loadSession();
+      const prevUserId = sessionRef.current?.user.id ?? null;
+      if (!next) {
+        if (!prevUserId) return;
+        syncRunIdRef.current += 1;
+        stopSocket();
+        clearTimers();
+        syncReadyRef.current = false;
+        lastSyncedStateRef.current = null;
+        lastRevisionRef.current = 0;
+        queuedPushStateRef.current = null;
+        flushQueuedResolvers({ ok: false, error: '已退出登录' });
+        sessionRef.current = null;
+        setSession(null);
+        setPhase('signed-out');
+        setError(undefined);
+        setLastSyncedAt(undefined);
+        return;
+      }
+      sessionRef.current = next;
+      setSession(next);
+      if (next.user.id !== prevUserId) {
+        stopSocket();
+        clearTimers();
+        lastSyncedStateRef.current = null;
+        lastRevisionRef.current = 0;
+        queuedPushStateRef.current = null;
+        flushQueuedResolvers({ ok: false, error: '登录状态已变更' });
+        void runInitialSync(next.user.id);
+      }
+    };
+
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('online', onOnline);
+    window.addEventListener('storage', onStorage);
     return () => {
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('storage', onStorage);
     };
-  }, [doPush]);
+  }, [clearTimers, doPush, flushQueuedResolvers, runInitialSync, stopSocket]);
 
   const snapshot = useMemo<AccountSyncSnapshot>(
     () => ({

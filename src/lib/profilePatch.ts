@@ -21,7 +21,11 @@ export interface ProfilePatch {
 }
 
 /** 能力与目标补丁的统一计算：App 保存与弹窗“保存并同步”共用同一份新状态。 */
-export function applyProfilePatch(state: LexiScopeState, patch: ProfilePatch): LexiScopeState {
+export function applyProfilePatch(
+  state: LexiScopeState,
+  patch: ProfilePatch,
+  now: number = Date.now()
+): LexiScopeState {
   const prevIelts = state.profile.ieltsConfig ?? createDefaultIeltsConfig();
   const nextIelts: IeltsProfileConfig = patch.ieltsConfig
     ? { ...prevIelts, ...patch.ieltsConfig }
@@ -43,7 +47,7 @@ export function applyProfilePatch(state: LexiScopeState, patch: ProfilePatch): L
       ieltsConfig: nextIelts,
       aiPromptConfig:
         patch.aiPromptConfig !== undefined ? patch.aiPromptConfig : state.profile.aiPromptConfig,
-      updatedAt: Date.now(),
+      updatedAt: now,
     },
   };
 }

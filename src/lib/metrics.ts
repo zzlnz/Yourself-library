@@ -546,7 +546,11 @@ export function getTopicDistribution(
  */
 export function getGroupedLibraryBooks(
   books: BookItem[],
-  estimatedLexile: number
+  estimatedLexile: number,
+  options?: {
+    isReadablePdf?: (book: BookItem) => boolean;
+    sortBy?: 'recommended' | 'lexile_asc' | 'lexile_desc' | 'words_asc' | 'recent';
+  }
 ): {
   reading: BookItem[];
   readyToRead: BookItem[];
@@ -555,6 +559,8 @@ export function getGroupedLibraryBooks(
   dropped: BookItem[];
 } {
   const { min, max } = getLexileWindow(estimatedLexile);
+  const isReadablePdf = options?.isReadablePdf ?? (() => false);
+  const sortBy = options?.sortBy ?? 'recommended';
   const reading: BookItem[] = [];
   const readyToRead: BookItem[] = [];
   const explore: BookItem[] = [];
@@ -568,29 +574,61 @@ export function getGroupedLibraryBooks(
       done.push(book);
     } else if (book.status === 'dropped') {
       dropped.push(book);
-    } else if (book.isAcquired) {
+    } else if (isReadablePdf(book) || book.isAcquired) {
       readyToRead.push(book);
     } else {
       explore.push(book);
     }
   }
 
+  const compareBySortKey = (a: BookItem, b: BookItem): number => {
+    if (sortBy === 'lexile_asc') {
+      if (a.lexile === null && b.lexile === null) return a.title.localeCompare(b.title);
+      if (a.lexile === null) return 1;
+      if (b.lexile === null) return -1;
+      return a.lexile - b.lexile || a.title.localeCompare(b.title);
+    }
+    if (sortBy === 'lexile_desc') {
+      if (a.lexile === null && b.lexile === null) return a.title.localeCompare(b.title);
+      if (a.lexile === null) return 1;
+      if (b.lexile === null) return -1;
+      return b.lexile - a.lexile || a.title.localeCompare(b.title);
+    }
+    if (sortBy === 'words_asc') {
+      return a.estimatedWords - b.estimatedWords || a.title.localeCompare(b.title);
+    }
+    if (sortBy === 'recent') {
+      return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
+    }
+    return 0;
+  };
+
   reading.sort((a, b) => {
     if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+    if (sortBy !== 'recommended') return compareBySortKey(a, b);
     return b.updatedAt - a.updatedAt;
   });
 
-  readyToRead.sort((a, b) => {
-    const aSweet = a.lexile !== null && a.lexile >= min && a.lexile <= max ? 1 : 0;
-    const bSweet = b.lexile !== null && b.lexile >= min && b.lexile <= max ? 1 : 0;
-    if (aSweet !== bSweet) return bSweet - aSweet;
-    const aDist = a.lexile !== null ? Math.abs(a.lexile - estimatedLexile) : Number.MAX_SAFE_INTEGER;
-    const bDist = b.lexile !== null ? Math.abs(b.lexile - estimatedLexile) : Number.MAX_SAFE_INTEGER;
-    return aDist - bDist;
-  });
-
-  done.sort((a, b) => b.updatedAt - a.updatedAt);
-  dropped.sort((a, b) => b.updatedAt - a.updatedAt);
+  if (sortBy !== 'recommended') {
+    readyToRead.sort(compareBySortKey);
+    explore.sort(compareBySortKey);
+    done.sort(compareBySortKey);
+    dropped.sort(compareBySortKey);
+  } else {
+    readyToRead.sort((a, b) => {
+      const aPdf = isReadablePdf(a) ? 1 : 0;
+      const bPdf = isReadablePdf(b) ? 1 : 0;
+      if (aPdf !== bPdf) return bPdf - aPdf;
+      const aSweet = a.lexile !== null && a.lexile >= min && a.lexile <= max ? 1 : 0;
+      const bSweet = b.lexile !== null && b.lexile >= min && b.lexile <= max ? 1 : 0;
+      if (aSweet !== bSweet) return bSweet - aSweet;
+      const aDist = a.lexile !== null ? Math.abs(a.lexile - estimatedLexile) : Number.MAX_SAFE_INTEGER;
+      const bDist = b.lexile !== null ? Math.abs(b.lexile - estimatedLexile) : Number.MAX_SAFE_INTEGER;
+      return aDist - bDist;
+    });
+    done.sort((a, b) => b.updatedAt - a.updatedAt);
+    dropped.sort((a, b) => b.updatedAt - a.updatedAt);
+  }
 
   return { reading, readyToRead, explore, done, dropped };
 }
@@ -699,6 +737,9 @@ export interface SeriesBookGroup {
   doneInSeries: number;
   readingInSeries: number;
   acquiredInGroup: number;
+  localPdfCount: number;
+  audioCount: number;
+  sweetSpotCount: number;
   lexileMin: number | null;
   lexileMax: number | null;
   searchKeyword?: string;
@@ -725,10 +766,18 @@ export function getBooksGroupedBySeries(
     includeDoneAndDroppedInSeries?: boolean;
     /** 可读性判定（默认沿用 isAcquired 以保持兼容；书库传入 readableNow） */
     isReadable?: (book: BookItem) => boolean;
+    isLocalPdf?: (book: BookItem) => boolean;
+    hasAudio?: (book: BookItem) => boolean;
+    isSweetSpot?: (book: BookItem) => boolean;
+    sortBy?: 'recommended' | 'lexile_asc' | 'lexile_desc' | 'words_asc' | 'recent';
   }
 ): SeriesGroupedLibrary {
   const includeAllStatuses = Boolean(options?.includeDoneAndDroppedInSeries);
   const isReadable = options?.isReadable ?? ((book: BookItem) => Boolean(book.isAcquired));
+  const isLocalPdf = options?.isLocalPdf ?? (() => false);
+  const hasAudio = options?.hasAudio ?? (() => false);
+  const isSweetSpot = options?.isSweetSpot ?? (() => false);
+  const sortBy = options?.sortBy ?? 'recommended';
 
   // 1. 全量系列统计映射
   const allSeriesMeta = new Map<
@@ -805,6 +854,23 @@ export function getBooksGroupedBySeries(
 
   for (const [series, books] of bucketMap.entries()) {
     books.sort((a, b) => {
+      if (sortBy === 'lexile_asc') {
+        const aLex = a.lexile ?? Number.POSITIVE_INFINITY;
+        const bLex = b.lexile ?? Number.POSITIVE_INFINITY;
+        return aLex - bLex || a.title.localeCompare(b.title);
+      }
+      if (sortBy === 'lexile_desc') {
+        if (a.lexile === null && b.lexile === null) return a.title.localeCompare(b.title);
+        if (a.lexile === null) return 1;
+        if (b.lexile === null) return -1;
+        return b.lexile - a.lexile || a.title.localeCompare(b.title);
+      }
+      if (sortBy === 'words_asc') {
+        return a.estimatedWords - b.estimatedWords || a.title.localeCompare(b.title);
+      }
+      if (sortBy === 'recent') {
+        return b.updatedAt - a.updatedAt || a.title.localeCompare(b.title);
+      }
       const readableA = isReadable(a);
       const readableB = isReadable(b);
       if (readableA !== readableB) return readableA ? -1 : 1;
@@ -819,10 +885,16 @@ export function getBooksGroupedBySeries(
     let lexileMin: number | null = null;
     let lexileMax: number | null = null;
     let acquiredInGroup = 0;
+    let localPdfCount = 0;
+    let audioCount = 0;
+    let sweetSpotCount = 0;
 
     for (const b of books) {
       stage = Math.min(stage, b.stage) as Stage;
       if (isReadable(b)) acquiredInGroup += 1;
+      if (isLocalPdf(b)) localPdfCount += 1;
+      if (hasAudio(b)) audioCount += 1;
+      if (isSweetSpot(b)) sweetSpotCount += 1;
       if (b.lexile !== null) {
         lexileMin = lexileMin === null ? b.lexile : Math.min(lexileMin, b.lexile);
         lexileMax = lexileMax === null ? b.lexile : Math.max(lexileMax, b.lexile);
@@ -848,6 +920,9 @@ export function getBooksGroupedBySeries(
       doneInSeries: meta?.doneInSeries ?? books.filter((b) => isBookCompletedAtLeastOnce(b)).length,
       readingInSeries: meta?.readingInSeries ?? books.filter((b) => b.status === 'reading').length,
       acquiredInGroup,
+      localPdfCount,
+      audioCount,
+      sweetSpotCount,
       lexileMin,
       lexileMax,
       searchKeyword: meta?.searchKeyword,

@@ -102,6 +102,20 @@ export interface LanguageAbilitySnapshot {
   fvrWindow: { min: number; max: number };
 }
 
+export interface BookCloudPdfMeta {
+  bytes: number;
+  fileName: string;
+  updatedAt: number;
+}
+
+export interface BookCloudAudioMeta {
+  bytes: number;
+  fileName: string;
+  mimeType?: string;
+  durationSec?: number;
+  updatedAt: number;
+}
+
 export interface BookItem {
   id: string;
   title: string;
@@ -133,6 +147,8 @@ export interface BookItem {
   finishedAt?: string; // YYYY-MM-DD
   completedCount?: number; // 累计完整读完遍数（支持二刷/重读保留历史复利；老数据 status==='done' 视作 1）
   previousProgressBeforeDone?: number; // 标为读完前的进度百分比，便于误触撤回时精准还原
+  cloudPdf?: BookCloudPdfMeta; // 云端 R2 私有 PDF 轻量元信息（严禁塞入二进制或 base64）
+  cloudAudio?: BookCloudAudioMeta; // 云端 R2 私有音频轻量元信息
   updatedAt: number;
 }
 
@@ -167,6 +183,8 @@ export interface LexiScopeState {
   books: BookItem[];
   trashedBooks: BookItem[]; // 软删除移入垃圾箱的书目（保留原系列、进度、遍数与笔记）
   permanentlyDeletedBookIds: string[]; // 从垃圾箱彻底删除的书目 ID 墓碑（防止内置书或云同步复活）
+  /** 彻底删除墓碑时间戳（ms），用于仓库书重装后在多端合并时解除旧墓碑 */
+  bookTombstoneTimestamps?: Record<string, number>;
   customTopics: CustomTopicDef[]; // 用户可扩展的自定义主题标签
   audioResources: AudioResource[];
   logs: InputLog[];

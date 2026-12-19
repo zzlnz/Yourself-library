@@ -24,6 +24,23 @@ export function jsonResponse(
   });
 }
 
+const encoder = new TextEncoder();
+
+export function isOriginAllowed(
+  request: Request,
+  env: { ALLOWED_ORIGIN?: string }
+): boolean {
+  const configured = (env.ALLOWED_ORIGIN ?? '*').trim();
+  if (!configured || configured === '*') return true;
+  const origin = request.headers.get('Origin');
+  if (!origin) return true;
+  const list = configured
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return list.includes(origin);
+}
+
 /** 解析允许来源：支持 "*" 或逗号分隔白名单，命中则回显 Origin */
 export function resolveAllowedOrigin(
   request: Request,
@@ -47,18 +64,38 @@ export function corsHeaders(
   const allowed = resolveAllowedOrigin(request, env);
   const headers: Record<string, string> = {
     'Access-Control-Allow-Origin': allowed,
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Range, If-Range, X-File-Name',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Accept-Ranges, Content-Type, ETag',
     'Access-Control-Max-Age': '86400',
   };
   if (allowed !== '*') headers.Vary = 'Origin';
   return headers;
 }
 
-export async function readJsonBody<T = Record<string, unknown>>(request: Request): Promise<T> {
+export async function readJsonBody<T = Record<string, unknown>>(
+  request: Request,
+  maxBytes = 64 * 1024
+): Promise<T> {
+  const contentLengthHeader = request.headers.get('Content-Length');
+  if (contentLengthHeader) {
+    const contentLength = Number(contentLengthHeader);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      throw new ApiError(413, '请求数据过大，请精简后重试');
+    }
+  }
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    throw new ApiError(400, '请求体不是合法的 JSON');
+  }
+  if (encoder.encode(text).byteLength > maxBytes) {
+    throw new ApiError(413, '请求数据过大，请精简后重试');
+  }
   let parsed: unknown;
   try {
-    parsed = await request.json();
+    parsed = JSON.parse(text);
   } catch {
     throw new ApiError(400, '请求体不是合法的 JSON');
   }

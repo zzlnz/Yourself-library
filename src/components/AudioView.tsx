@@ -16,6 +16,7 @@ import { useLocalAudioActions } from '../audio/LocalAudioProvider';
 import { FEELING_FACTOR_MAP, getAllTopics, getTopicMeta } from '../data/rulesAndMilestones';
 import { useFeedback } from '../feedback/FeedbackProvider';
 import {
+  resolveBookMediaAvailability,
   resolveBookPrimaryAction,
   resolveListeningTarget,
   toLocalAudioDisplayName,
@@ -24,11 +25,11 @@ import {
 } from '../lib/bookActions';
 import { getLocalDateKey } from '../lib/dateUtils';
 import {
-  getBookPdfAsset,
   getLocalAudioTracks,
   useLibraryManifest,
   type LibraryAudioTrack,
 } from '../lib/libraryManifest';
+import { useLocalMediaIndex } from '../lib/localPdfStore';
 import { getActiveReadingBooks, getLanguageAbilitySnapshot, getTodayMinutes } from '../lib/metrics';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import type { AudioResource, LexiScopeState, ReadingFeeling, Stage, TopicKey } from '../types/lexiscope';
@@ -110,6 +111,7 @@ export function AudioView({
   const [expandedLocalGroups, setExpandedLocalGroups] = useState<Set<string> | null>(null);
   const didInitialSelectRef = useRef(false);
   const { status: manifestStatus, manifest } = useLibraryManifest();
+  const { items: localMediaItems } = useLocalMediaIndex();
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [stage, setStage] = useState<Stage>(1);
@@ -326,8 +328,10 @@ export function AudioView({
   const renderLocalTrackControls = (track: LibraryAudioTrack) => {
     const resourceId = toLocalAudioResourceId(track.id);
     const displayName = toLocalAudioDisplayName(track);
-    const hasPdf = Boolean(track.bookId && getBookPdfAsset(manifest, track.bookId));
     const pairedBook = track.bookId ? state.books.find((b) => b.id === track.bookId) ?? null : null;
+    const hasPdf = Boolean(
+      pairedBook && resolveBookMediaAvailability(pairedBook, manifest, localMediaItems).localPdf
+    );
     const bookAction = pairedBook ? resolveBookPrimaryAction(pairedBook, hasPdf) : null;
     return (
       <div className="space-y-3">
@@ -876,7 +880,13 @@ export function AudioView({
                               const isCurrentPair =
                                 listeningTarget?.tab === 'local' && listeningTarget.id === track.id;
                               const todayMins = todayMinutesBySource.get(resourceId) ?? 0;
-                              const hasPdf = Boolean(track.bookId && getBookPdfAsset(manifest, track.bookId));
+                              const pairedForCard = track.bookId
+                                ? state.books.find((b) => b.id === track.bookId) ?? null
+                                : null;
+                              const hasPdf = Boolean(
+                                pairedForCard &&
+                                  resolveBookMediaAvailability(pairedForCard, manifest, localMediaItems).localPdf
+                              );
                               return (
                                 <article
                                   key={track.id}
@@ -1018,9 +1028,12 @@ export function AudioView({
                           </h2>
                           <p className="text-[11.5px]" style={{ color: 'var(--text-tertiary)' }}>
                             {selectedLocalTrack.bookId
-                              ? getBookPdfAsset(manifest, selectedLocalTrack.bookId)
-                                ? '可点击下方按钮边听边看，或直接播放并在暂停后按实际时长入账。'
-                                : '已与书库中的内置书配对，但该书暂无本地 PDF。'
+                              ? (() => {
+                                  const paired = state.books.find((b) => b.id === selectedLocalTrack.bookId) ?? null;
+                                  return paired && resolveBookMediaAvailability(paired, manifest, localMediaItems).localPdf
+                                    ? '可点击下方按钮边听边看，或直接播放并在暂停后按实际时长入账。'
+                                    : '已与书库中的书籍配对，但该书暂无可读 PDF。';
+                                })()
                               : '没有对应原书的独立音频，适合纯听力输入。'}
                           </p>
                         </div>

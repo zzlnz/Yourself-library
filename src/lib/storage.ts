@@ -4,6 +4,8 @@ import { SEED_BOOKS } from '../data/seedBooks';
 import type {
   AiPromptConfig,
   AudioResource,
+  BookCloudAudioMeta,
+  BookCloudPdfMeta,
   BookItem,
   BookStatus,
   CustomTopicDef,
@@ -27,10 +29,63 @@ import {
   MAX_FVR_BIAS,
   MIN_FVR_BIAS,
 } from './ieltsEngine';
+import { LIBRARY_BOOK_IDS } from './librarySeed';
 
 export const STORAGE_KEY = 'lexiscope:v3';
 export const COLOR_SCHEME_KEY = 'lexiscope:color-scheme';
 export const CURRENT_SCHEMA_VERSION = 3;
+
+/** 默认进入日常书架的 83 本仓库内置可读 PDF 书 ID */
+export const DEFAULT_SHELF_BOOK_IDS = new Set<string>(LIBRARY_BOOK_IDS);
+
+/** 移出默认日常书架、收进「书库管理 → 仓库与推荐目录」的 61 本经典纯推荐书单 */
+export const RECOMMENDED_ONLY_SEED_BOOKS: BookItem[] = SEED_BOOKS.filter(
+  (b) => !DEFAULT_SHELF_BOOK_IDS.has(b.id)
+);
+
+/** 61 本无内置 PDF 纯推荐书单中，老用户只要碰过任一痕迹就自动保留在架 */
+export function shouldKeepRecommendedSeedOnShelf(existing: BookItem | undefined): boolean {
+  if (!existing) return false;
+  if (existing.status !== 'want') return true;
+  if (existing.progressPercent > 0) return true;
+  if ((existing.completedCount ?? 0) > 0) return true;
+  if (Boolean(existing.personalNote && existing.personalNote.trim())) return true;
+  if (existing.isAcquired === true) return true;
+  if (existing.userEditedMeta === true) return true;
+  if (existing.cloudPdf) return true;
+  return false;
+}
+
+function sanitizeCloudPdfMeta(raw: unknown): BookCloudPdfMeta | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const bytes = typeof obj.bytes === 'number' && Number.isFinite(obj.bytes) && obj.bytes > 0 ? Math.round(obj.bytes) : 0;
+  const fileName = typeof obj.fileName === 'string' && obj.fileName.trim() ? obj.fileName.trim().slice(0, 160) : '';
+  const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now();
+  if (!bytes || !fileName) return undefined;
+  return { bytes, fileName, updatedAt };
+}
+
+function sanitizeCloudAudioMeta(raw: unknown): BookCloudAudioMeta | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const bytes = typeof obj.bytes === 'number' && Number.isFinite(obj.bytes) && obj.bytes > 0 ? Math.round(obj.bytes) : 0;
+  const fileName = typeof obj.fileName === 'string' && obj.fileName.trim() ? obj.fileName.trim().slice(0, 160) : '';
+  const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now();
+  if (!bytes || !fileName) return undefined;
+  const mimeType = typeof obj.mimeType === 'string' && obj.mimeType.trim() ? obj.mimeType.trim().slice(0, 64) : undefined;
+  const durationSec =
+    typeof obj.durationSec === 'number' && Number.isFinite(obj.durationSec) && obj.durationSec > 0
+      ? Math.round(obj.durationSec)
+      : undefined;
+  return {
+    bytes,
+    fileName,
+    ...(mimeType ? { mimeType } : {}),
+    ...(durationSec !== undefined ? { durationSec } : {}),
+    updatedAt,
+  };
+}
 
 export function createDefaultIeltsConfig(): IeltsProfileConfig {
   return {
@@ -69,9 +124,13 @@ export function createDefaultState(): LexiScopeState {
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     profile: createDefaultProfile(),
-    books: SEED_BOOKS.map((book) => ({ ...book, topics: [...book.topics] })),
+    books: SEED_BOOKS.filter((book) => DEFAULT_SHELF_BOOK_IDS.has(book.id)).map((book) => ({
+      ...book,
+      topics: [...book.topics],
+    })),
     trashedBooks: [],
     permanentlyDeletedBookIds: [],
+    bookTombstoneTimestamps: {},
     customTopics: [],
     audioResources: SEED_AUDIO.map((item) => ({
       ...item,
@@ -98,10 +157,21 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
   }
 
   const seedBookMap = new Map<string, BookItem>(SEED_BOOKS.map((b) => [b.id, b]));
-  const permanentlyDeletedBookIds = Array.isArray(raw.permanentlyDeletedBookIds)
+  const rawPermDeletedIds = Array.isArray(raw.permanentlyDeletedBookIds)
     ? Array.from(new Set(raw.permanentlyDeletedBookIds.filter((id): id is string => typeof id === 'string')))
     : [];
-  const permDeletedBookSet = new Set(permanentlyDeletedBookIds);
+  const rawTombstoneTs =
+    raw.bookTombstoneTimestamps && typeof raw.bookTombstoneTimestamps === 'object' && !Array.isArray(raw.bookTombstoneTimestamps)
+      ? raw.bookTombstoneTimestamps
+      : {};
+  const bookTombstoneTimestamps: Record<string, number> = {};
+  for (const id of rawPermDeletedIds) {
+    const ts = rawTombstoneTs[id];
+    if (typeof ts === 'number' && Number.isFinite(ts) && ts > 0) {
+      bookTombstoneTimestamps[id] = ts;
+    }
+  }
+  const permDeletedBookSet = new Set(rawPermDeletedIds);
 
   // 先清洗自定义主题标签，构建全量允许标签集（防止刷新时误删书目上的自定义标签）
   const seenCustomTopicKeys = new Set<string>();
@@ -136,6 +206,8 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
     const validTopics = sanitizeTopics(item.topics, ['science'], allowedTopicKeys);
     const cleanLexile = sanitizeNullableLexile(item.lexile);
     const cleanPrefix = isLexilePrefix(item.lexilePrefix) ? item.lexilePrefix : undefined;
+    const cloudPdf = sanitizeCloudPdfMeta(item.cloudPdf);
+    const cloudAudio = sanitizeCloudAudioMeta(item.cloudAudio);
     return {
       ...item,
       author: typeof item.author === 'string' && item.author.trim() ? item.author.trim() : undefined,
@@ -160,6 +232,8 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
           : undefined,
       isPinned: trashed ? false : Boolean(item.isPinned) && validStatus === 'reading',
       isCustom: true,
+      cloudPdf,
+      cloudAudio,
       trashedAt: trashed
         ? typeof item.trashedAt === 'number' && Number.isFinite(item.trashedAt)
           ? item.trashedAt
@@ -229,6 +303,8 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
       personalNote: typeof existing.personalNote === 'string' ? existing.personalNote : undefined,
       lastFeeling: isReadingFeeling(existing.lastFeeling) ? existing.lastFeeling : undefined,
       finishedAt: typeof existing.finishedAt === 'string' ? existing.finishedAt : undefined,
+      cloudPdf: sanitizeCloudPdfMeta(existing.cloudPdf),
+      cloudAudio: sanitizeCloudAudioMeta(existing.cloudAudio),
       trashedAt: trashed
         ? typeof existing.trashedAt === 'number' && Number.isFinite(existing.trashedAt)
           ? existing.trashedAt
@@ -238,12 +314,11 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
     };
   };
 
-  // 按 updatedAt 对活跃 books 与 trashedBooks 统一去重归位，并排除彻底删除墓碑
+  // 按 updatedAt 对活跃 books 与 trashedBooks 统一去重归位，并支持重装书解除旧墓碑
   const resolvedById = new Map<string, { item: BookItem; trashed: boolean }>();
   const registerEntry = (item: unknown, trashed: boolean) => {
     if (!item || typeof item !== 'object' || typeof (item as BookItem).id !== 'string') return;
     const book = item as BookItem;
-    if (permDeletedBookSet.has(book.id)) return;
     const prev = resolvedById.get(book.id);
     const incomingTime = typeof book.updatedAt === 'number' ? book.updatedAt : 0;
     const prevTime = prev && typeof prev.item.updatedAt === 'number' ? prev.item.updatedAt : -1;
@@ -258,6 +333,19 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
   if (Array.isArray(raw.trashedBooks)) {
     for (const item of raw.trashedBooks) registerEntry(item, true);
   }
+
+  for (const [id, { item }] of resolvedById.entries()) {
+    if (!permDeletedBookSet.has(id)) continue;
+    const tombstoneTs = bookTombstoneTimestamps[id] ?? 0;
+    const updatedAt = typeof item.updatedAt === 'number' ? item.updatedAt : 0;
+    if (tombstoneTs > 0 && updatedAt > tombstoneTs) {
+      permDeletedBookSet.delete(id);
+      delete bookTombstoneTimestamps[id];
+    } else {
+      resolvedById.delete(id);
+    }
+  }
+  const permanentlyDeletedBookIds = Array.from(permDeletedBookSet);
 
   const existingSeedById = new Map<string, BookItem>();
   const customBooks: BookItem[] = [];
@@ -287,11 +375,15 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
 
   trashedBooks.sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0));
 
-  // 内置书目按官方最新爬坡顺序输出，自动跳过垃圾箱与彻底删除墓碑中的书目
+  // 83 本内置 PDF 书默认进书架；61 本无内置 PDF 纯推荐书仅在老用户有任一使用痕迹时自动保留
   const mergedSeedBooks: BookItem[] = [];
   for (const seed of SEED_BOOKS) {
     if (permDeletedBookSet.has(seed.id) || trashedIdSet.has(seed.id)) continue;
     const existing = existingSeedById.get(seed.id);
+    const isDefaultShelf = DEFAULT_SHELF_BOOK_IDS.has(seed.id);
+    if (!isDefaultShelf && !shouldKeepRecommendedSeedOnShelf(existing)) {
+      continue;
+    }
     if (!existing) {
       mergedSeedBooks.push({ ...seed, topics: [...seed.topics] });
     } else {
@@ -435,6 +527,7 @@ export function mergeSeedData(raw: Partial<LexiScopeState> | null | undefined): 
     books: mergedBooks,
     trashedBooks,
     permanentlyDeletedBookIds,
+    bookTombstoneTimestamps,
     customTopics,
     audioResources: mergedAudio,
     logs,

@@ -21,6 +21,20 @@ class_name = "SyncHub"
 tag = "v1"
 new_sqlite_classes = ["SyncHub"]
 
+# 可选 R2 私有媒体库（需在 Cloudflare Dashboard 开通 R2 后取消注释，并执行 npx wrangler r2 bucket create lexiscope-media；未绑定时前端自动降级使用本机 IndexedDB，零绑卡 0 元可用）
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "lexiscope-media"
+
+[ai]
+binding = "AI"
+
 [vars]
 # 逗号分隔的允许来源；"*" 表示不限制。上线前请改成实际 Pages 域名
 ALLOWED_ORIGIN = "http://localhost:5180,https://zzlnz.github.io"
+# 可选 AI 环境变量（密钥请用 `npx wrangler secret put AI_API_KEY --config workers/sync-api/wrangler.toml` 写入）
+AI_PROVIDER = "gemini"
+AI_MODEL = "gemini-3.5-flash-lite"
+# 免费档 Gemini API Key 不含 google_search Grounding 额度（开启会返回 429）；若后续开通账单可改为 "true"
+AI_ENABLE_SEARCH = "false"
+# AI_BASE_URL = "" # 仅 AI_PROVIDER = "openai" 时填写

@@ -9,6 +9,7 @@ export const USERNAME_PATTERN = /^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/;
 export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 72;
 export const ACCESS_TOKEN_TTL_SEC = 15 * 60;
+export const MEDIA_STREAM_TOKEN_TTL_SEC = 30 * 60;
 export const REFRESH_TOKEN_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100_000;
 
@@ -16,6 +17,15 @@ export interface AccessTokenPayload {
   sub: string;
   username: string;
   sid: string;
+  iat: number;
+  exp: number;
+}
+
+export interface MediaStreamTokenPayload {
+  sub: string;
+  bookId: string;
+  kind: 'pdf' | 'audio';
+  purpose: 'media-stream';
   iat: number;
   exp: number;
 }
@@ -191,4 +201,63 @@ export function extractBearerToken(request: Request): string | null {
   const header = request.headers.get('Authorization') ?? '';
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   return match ? match[1].trim() : null;
+}
+
+export async function signMediaStreamToken(
+  payload: { sub: string; bookId: string; kind: 'pdf' | 'audio' },
+  secret: string,
+  nowSec: number = Math.floor(Date.now() / 1000)
+): Promise<{ token: string; expiresAt: number }> {
+  const exp = nowSec + MEDIA_STREAM_TOKEN_TTL_SEC;
+  const body: MediaStreamTokenPayload = {
+    sub: payload.sub,
+    bookId: payload.bookId,
+    kind: payload.kind,
+    purpose: 'media-stream',
+    iat: nowSec,
+    exp,
+  };
+  const encodedPayload = bytesToBase64Url(encoder.encode(JSON.stringify(body)));
+  const key = await importHmacKey(secret);
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(encodedPayload));
+  return {
+    token: `${encodedPayload}.${bytesToBase64Url(new Uint8Array(signature))}`,
+    expiresAt: exp * 1000,
+  };
+}
+
+export async function verifyMediaStreamToken(
+  token: string,
+  secret: string,
+  nowSec: number = Math.floor(Date.now() / 1000)
+): Promise<{ sub: string; bookId: string; kind: 'pdf' | 'audio' } | null> {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encodedPayload, encodedSignature] = parts;
+  if (!encodedPayload || !encodedSignature) return null;
+  try {
+    const key = await importHmacKey(secret);
+    const expectedSig = new Uint8Array(
+      await crypto.subtle.sign('HMAC', key, encoder.encode(encodedPayload))
+    );
+    const actualSig = base64UrlToBytes(encodedSignature);
+    if (!timingSafeEqual(expectedSig, actualSig)) return null;
+    const payload = JSON.parse(decoder.decode(base64UrlToBytes(encodedPayload))) as Partial<MediaStreamTokenPayload>;
+    if (
+      !payload ||
+      payload.purpose !== 'media-stream' ||
+      typeof payload.sub !== 'string' ||
+      !payload.sub ||
+      typeof payload.bookId !== 'string' ||
+      !payload.bookId ||
+      (payload.kind !== 'pdf' && payload.kind !== 'audio') ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec
+    ) {
+      return null;
+    }
+    return { sub: payload.sub, bookId: payload.bookId, kind: payload.kind };
+  } catch {
+    return null;
+  }
 }

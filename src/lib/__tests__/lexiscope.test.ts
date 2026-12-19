@@ -190,8 +190,8 @@ describe('LexiScope 核心数据层与算法验收', () => {
     };
 
     const merged = mergeSeedData(legacyState);
-    // 91 本最新种子 + 1 本自定义 = 92 本（旧内置书 dk-l2-submarines 已被清理）
-    expect(merged.books.length).toBe(SEED_BOOKS.length + 1);
+    // 83 本默认内置 PDF 书 + 2 本老用户已有进度的推荐书（ng-l2-sharks + adult-martian）+ 1 本自定义 = 86 本（旧内置书 dk-l2-submarines 已被清理）
+    expect(merged.books.length).toBe(83 + 2 + 1);
     expect(merged.books.find((b) => b.id === 'dk-l2-submarines')).toBeUndefined();
 
     const sharks = merged.books.find((b) => b.id === 'ng-l2-sharks')!;
@@ -210,13 +210,15 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(martian.lexileLabel).toBe('HL680L');
 
     expect(merged.books.find((b) => b.id === 'custom-book-1')?.status).toBe('done');
-    expect(merged.books.filter((b) => b.stage === 0).length).toBe(58);
+    // 默认 83 本内置 PDF 书中 Stage 0 = PRE(17) + L1(21) = 38 本
+    expect(merged.books.filter((b) => b.stage === 0).length).toBe(38);
     expect(merged.audioResources.length).toBe(SEED_AUDIO.length);
   });
 
   it('实时折算词数按进度百分比滚动，Karen 本数严格统计已读完', () => {
     const state = createDefaultState();
-    const titanic = state.books.find((b) => b.id === 'is-titanic')!;
+    const titanic = { ...SEED_BOOKS.find((b) => b.id === 'is-titanic')! };
+    state.books.push(titanic);
     const snakes = state.books.find((b) => b.id === 'ng-l2-snakes')!;
 
     titanic.status = 'reading';
@@ -252,7 +254,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
 
   it('听读同主题/同系列配对：阅读 I Survived 自动精准配对 I Survived 原版有声书', () => {
     const state = createDefaultState();
-    const titanic = state.books.find((b) => b.id === 'is-titanic')!;
+    const titanic = SEED_BOOKS.find((b) => b.id === 'is-titanic')!;
     const paired = getPairedAudioRecommendation(titanic, state.audioResources, 590);
     expect(paired?.resource.id).toBe('audio-isurvived-audiobook');
     expect(paired?.isExactSeriesMatch).toBe(true);
@@ -305,7 +307,8 @@ describe('LexiScope 核心数据层与算法验收', () => {
   it('v4.0 智能行动分组、读完同系列连刷衔接与 91 天无压热力图准确工作', () => {
     const state = createDefaultState();
     const snakes = state.books.find((b) => b.id === 'ng-l2-snakes')!;
-    const sharks = state.books.find((b) => b.id === 'ng-l2-sharks')!;
+    const sharks = { ...SEED_BOOKS.find((b) => b.id === 'ng-l2-sharks')! };
+    state.books.push(sharks);
     const turtles = state.books.find((b) => b.id === 'ng-l2-sea-turtles')!;
 
     snakes.status = 'done';
@@ -316,7 +319,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(grouped.reading.map((b) => b.id)).toEqual(['ng-l2-sharks']);
     expect(grouped.readyToRead.map((b) => b.id)).toEqual(['ng-l2-sea-turtles']);
     expect(grouped.done.map((b) => b.id)).toEqual(['ng-l2-snakes']);
-    expect(grouped.explore.length).toBe(SEED_BOOKS.length - 3);
+    expect(grouped.explore.length).toBe(state.books.length - 3);
 
     const chain = getNextChainBook(sharks, state.books, 520);
     expect(chain).not.toBeNull();
@@ -432,7 +435,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
         'Magic Tree House #1: Dinosaurs Before Dark | Magic Tree House | 510 | 4800 | story | 启蒙冒险',
         'Dog Man | Dog Man | 420 | 2600 | comic',
       ].join('\n'),
-      state.books
+      SEED_BOOKS
     );
     expect(txtRes.duplicateTitles).toEqual(['Sharks!']);
     expect(txtRes.candidates.length).toBe(2);
@@ -462,7 +465,8 @@ describe('LexiScope 核心数据层与算法验收', () => {
 
   it('v5.0 无罪弃书（dropped）独立折叠分组、保留已读词数并跳过降级推荐', () => {
     const state = createDefaultState();
-    const book = state.books.find((b) => b.id === 'ng-l2-sharks')!;
+    const book = { ...SEED_BOOKS.find((b) => b.id === 'ng-l2-sharks')! };
+    state.books.push(book);
     book.status = 'dropped';
     book.progressPercent = 40; // 1100 * 0.4 = 440 词仍计入已读复利
 
@@ -527,7 +531,8 @@ describe('LexiScope 核心数据层与算法验收', () => {
 
   it('v5.2 重读闭环与老数据兼容：二刷保留已读完本数与历史词量，二刷读完叠加第二遍词量', () => {
     const state = createDefaultState();
-    const sharks = state.books.find((b) => b.id === 'ng-l2-sharks')!; // 1100 词
+    const sharks = { ...SEED_BOOKS.find((b) => b.id === 'ng-l2-sharks')! }; // 1100 词
+    state.books.push(sharks);
 
     // 1. 老数据 status==='done' 且无 completedCount，自动视为已读 1 遍
     sharks.status = 'done';
@@ -571,13 +576,13 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(unrated.level).toBe('unrated');
     expect(unrated.badge).toBe('未评级');
 
-    // 2. 含未评级书目的系列统计安全计算
-    const dkL1Series = getSeriesStats(state.books).find((s) => s.series === 'DK Readers Level 1')!;
+    // 2. 含未评级书目的系列统计安全计算（使用全量种子验证推荐书统计）
+    const dkL1Series = getSeriesStats(SEED_BOOKS).find((s) => s.series === 'DK Readers Level 1')!;
     expect(dkL1Series.stage).toBe(0);
     expect(dkL1Series.lexileMin).toBe(380);
     expect(dkL1Series.lexileMax).toBe(510);
 
-    const onlyUnratedSeries = getSeriesStats([state.books.find((b) => b.id === 'adult-what-if')!])[0];
+    const onlyUnratedSeries = getSeriesStats([SEED_BOOKS.find((b) => b.id === 'adult-what-if')!])[0];
     expect(onlyUnratedSeries.lexileMin).toBeNull();
     expect(onlyUnratedSeries.lexileMax).toBeNull();
 
@@ -762,10 +767,10 @@ describe('LexiScope 核心数据层与算法验收', () => {
   });
 
   it('getBooksGroupedBySeries：144 本书按系列整洁归组、Stage 0 排前、组内已入库优先且蓝思升序、统计全量系列进度', () => {
-    const state = createDefaultState();
-    const meerkats = state.books.find((b) => b.id === 'ng-l1-meerkats')!;
-    const frogs = state.books.find((b) => b.id === 'ng-l1-frogs')!;
-    const lions = state.books.find((b) => b.id === 'ng-l1-lions')!;
+    const fullBooks = SEED_BOOKS.map((b) => ({ ...b, topics: [...b.topics] }));
+    const meerkats = fullBooks.find((b) => b.id === 'ng-l1-meerkats')!;
+    const frogs = fullBooks.find((b) => b.id === 'ng-l1-frogs')!;
+    const lions = fullBooks.find((b) => b.id === 'ng-l1-lions')!;
 
     meerkats.status = 'done';
     meerkats.completedCount = 1;
@@ -773,7 +778,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     frogs.isPinned = true;
     lions.isAcquired = true;
 
-    const grouped = getBooksGroupedBySeries(state.books, state.books);
+    const grouped = getBooksGroupedBySeries(fullBooks, fullBooks);
     expect(grouped.reading.map((b) => b.id)).toEqual(['ng-l1-frogs']);
     expect(grouped.done.map((b) => b.id)).toEqual(['ng-l1-meerkats']);
 
@@ -801,9 +806,8 @@ describe('LexiScope 核心数据层与算法验收', () => {
   });
 
   it('AI 提示词契约：精炼包含 6 大字段、动态 9 大标签、动态注入已有系列与 7 列模板', () => {
-    const state = createDefaultState();
     const knownSeries = extractKnownSeriesList([
-      ...state.books,
+      ...SEED_BOOKS,
       { series: '个人自由书单', stage: 0 },
       { series: '自定义导入书单', stage: 1 },
       { series: 'Magic Tree House', stage: 1 },
@@ -906,7 +910,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
       ['Volcano Sketchbook', 'Leo Park', '约 3,200 词', '自然灾害', '', '未评级'],
     ];
     const buf = await buildSimpleXlsxBuffer('书单', rows);
-    const xlsxRes = await parseXlsxBookList(buf, state.books);
+    const xlsxRes = await parseXlsxBookList(buf, SEED_BOOKS);
 
     expect(xlsxRes.duplicateTitles).toEqual(['Sharks!']);
     expect(xlsxRes.candidates.length).toBe(3);
@@ -986,15 +990,16 @@ describe('LexiScope 核心数据层与算法验收', () => {
 
   it('系列智能对齐、冲突检出与覆盖更新：别名吸附、保留新丛书、保护原阅读进度且刷新不被重置', async () => {
     const state = createDefaultState();
+    const fullBooks = SEED_BOOKS.map((b) => ({ ...b, topics: [...b.topics] }));
 
     // 1. 系列对齐规则
-    expect(resolveTargetSeries('NG Kids L1', 'Test Book', 400, 0, state.books, '个人自由书单')).toBe('NG Kids Level 1');
-    expect(resolveTargetSeries('DK Readers Level 2-3', 'Test Book', 600, 1, state.books, '个人自由书单')).toBe('DK Readers Level 2–3');
-    expect(resolveTargetSeries('Magic School Bus', 'Test Book', 560, 1, state.books, '个人自由书单')).toBe('Magic School Bus Chapter Books');
-    expect(resolveTargetSeries('DK find out', 'Test Book', 870, 3, state.books, '个人自由书单')).toBe('DK findout!');
-    expect(resolveTargetSeries('Magic Tree House', 'Dinosaurs Before Dark', 510, 1, state.books, '个人自由书单')).toBe('Magic Tree House');
+    expect(resolveTargetSeries('NG Kids L1', 'Test Book', 400, 0, fullBooks, '个人自由书单')).toBe('NG Kids Level 1');
+    expect(resolveTargetSeries('DK Readers Level 2-3', 'Test Book', 600, 1, fullBooks, '个人自由书单')).toBe('DK Readers Level 2–3');
+    expect(resolveTargetSeries('Magic School Bus', 'Test Book', 560, 1, fullBooks, '个人自由书单')).toBe('Magic School Bus Chapter Books');
+    expect(resolveTargetSeries('DK find out', 'Test Book', 870, 3, fullBooks, '个人自由书单')).toBe('DK findout!');
+    expect(resolveTargetSeries('Magic Tree House', 'Dinosaurs Before Dark', 510, 1, fullBooks, '个人自由书单')).toBe('Magic Tree House');
     // 旧版无系列列但书名包含 NG Kids 与 L1 -> 自动吸附到已有系列
-    expect(resolveTargetSeries('', 'National Geographic Kids Readers L1: Ants', 390, 0, state.books, '个人自由书单')).toBe('NG Kids Level 1');
+    expect(resolveTargetSeries('', 'National Geographic Kids Readers L1: Ants', 390, 0, fullBooks, '个人自由书单')).toBe('NG Kids Level 1');
 
     // 2. 7 列 Excel 导入：含与内置书重叠 + 新书别名吸附 + 新丛书保留
     const rows = [
@@ -1004,7 +1009,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
       ['Magic Tree House #1: Dinosaurs Before Dark', 'Mary Pope Osborne', '4800', '故事小说', '古文明考古', '510L', 'Magic Tree House'],
     ];
     const buf = await buildSimpleXlsxBuffer('书单', rows);
-    const res = await parseXlsxBookList(buf, state.books, { defaultSeries: '个人自由书单' });
+    const res = await parseXlsxBookList(buf, fullBooks, { defaultSeries: '个人自由书单' });
 
     expect(res.candidates.length).toBe(2);
     expect(res.candidates[0].series).toBe('NG Kids Level 1');
@@ -1016,7 +1021,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(res.conflicts[0].incoming.author).toBe('Anne Schreiber');
 
     // 3. 覆盖已有内置书：100% 保留阅读进度、已读遍数与笔记，刷新 mergeSeedData 后不被种子数据冲回
-    const sharks = state.books.find((b) => b.id === 'ng-l2-sharks')!;
+    const sharks = fullBooks.find((b) => b.id === 'ng-l2-sharks')!;
     sharks.status = 'reading';
     sharks.progressPercent = 65;
     sharks.completedCount = 1;
@@ -1035,7 +1040,7 @@ describe('LexiScope 核心数据层与算法验收', () => {
 
     const afterRefresh = mergeSeedData({
       ...state,
-      books: state.books.map((b) => (b.id === sharks.id ? overwritten : b)),
+      books: [overwritten, ...state.books.filter((b) => b.id !== sharks.id)],
     });
     const persistedSharks = afterRefresh.books.find((b) => b.id === 'ng-l2-sharks')!;
     expect(persistedSharks.author).toBe('Anne Schreiber');
@@ -1057,14 +1062,18 @@ describe('LexiScope 核心数据层与算法验收', () => {
         '系列：DK Readers L1',
       ].join('\n'),
       'science',
-      state.books
+      fullBooks
     );
     expect(single7?.series).toBe('DK Readers Level 1');
   });
 
   it('书单垃圾箱与找回闭环：软删除保留进度与笔记、种子合并与云端同步不复活、彻底删除墓碑生效', () => {
-    const state = createDefaultState();
-    const dkL1Books = state.books.filter((b) => b.series === 'DK Readers Level 1');
+    const baseState = createDefaultState();
+    const dkL1Books = SEED_BOOKS.filter((b) => b.series === 'DK Readers Level 1').map((b) => ({
+      ...b,
+      topics: [...b.topics],
+    }));
+    const state = { ...baseState, books: [...baseState.books, ...dkL1Books] };
     expect(dkL1Books.length).toBe(7);
 
     // 给其中一本书记录进度和笔记，再整组移入垃圾箱
@@ -1267,5 +1276,91 @@ describe('LexiScope 核心数据层与算法验收', () => {
     expect(getTopicMeta('unknown_legacy_topic', synced.customTopics).label).toBe('unknown_legacy_topic');
     const dist = getTopicDistribution(synced.books, synced.customTopics);
     expect(dist.find((d) => d.key === 'topic_bio')?.totalBooks).toBe(1);
+  });
+
+  it('mergeLexiScopeStates：本地改选已有日志体感时覆盖远端旧体感，但保留仅远端有的体感', () => {
+    const base = createDefaultState();
+    const remote = {
+      ...base,
+      logs: [
+        {
+          id: 'log-changed',
+          date: '2026-12-20',
+          type: 'reading' as const,
+          durationMinutes: 20,
+          feeling: 'just_right' as const,
+          effectiveFactor: 1.0,
+          createdAt: 1000,
+        },
+        {
+          id: 'log-remote-feeling',
+          date: '2026-12-20',
+          type: 'listening' as const,
+          durationMinutes: 15,
+          feeling: 'flow' as const,
+          effectiveFactor: 1.15,
+          createdAt: 2000,
+        },
+      ],
+      feelingHistory: [
+        {
+          id: 'feel-1',
+          date: '2026-12-20',
+          feeling: 'just_right' as const,
+          mediaType: 'reading' as const,
+          bookId: 'b1',
+          bookTitle: 'Book 1',
+          bookLexile: 700,
+          logId: 'log-changed',
+          createdAt: 1000,
+        },
+      ],
+    };
+    const local = {
+      ...base,
+      logs: [
+        {
+          id: 'log-changed',
+          date: '2026-12-20',
+          type: 'reading' as const,
+          durationMinutes: 20,
+          feeling: 'hard' as const,
+          effectiveFactor: 0.4,
+          createdAt: 1000,
+        },
+        {
+          id: 'log-remote-feeling',
+          date: '2026-12-20',
+          type: 'listening' as const,
+          durationMinutes: 15,
+          createdAt: 2000,
+        },
+      ],
+      feelingHistory: [
+        {
+          id: 'feel-1',
+          date: '2026-12-20',
+          feeling: 'hard' as const,
+          mediaType: 'reading' as const,
+          bookId: 'b1',
+          bookTitle: 'Book 1',
+          bookLexile: 700,
+          logId: 'log-changed',
+          createdAt: 5000,
+        },
+      ],
+    };
+
+    const merged = mergeLexiScopeStates(local, remote);
+    const changed = merged.logs.find((l) => l.id === 'log-changed');
+    const remoteOnly = merged.logs.find((l) => l.id === 'log-remote-feeling');
+    const hist = merged.feelingHistory.find((f) => f.id === 'feel-1');
+
+    expect(changed?.feeling).toBe('hard');
+    expect(changed?.effectiveFactor).toBe(0.4);
+    expect(remoteOnly?.feeling).toBe('flow');
+    expect(remoteOnly?.effectiveFactor).toBe(1.15);
+    expect(hist?.feeling).toBe('hard');
+    expect(hist?.createdAt).toBe(5000);
   });
 });

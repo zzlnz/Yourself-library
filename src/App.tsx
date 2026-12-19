@@ -3,6 +3,7 @@ import { LocalAudioProvider } from './audio/LocalAudioProvider';
 import { AudioView } from './components/AudioView';
 import { BookReader } from './components/BookReader';
 import { CommandPalette } from './components/CommandPalette';
+import { LibraryManagerView } from './components/LibraryManagerView';
 import { LibraryView } from './components/LibraryView';
 import { NavShell } from './components/NavShell';
 import { ProgressView } from './components/ProgressView';
@@ -41,8 +42,11 @@ import {
   saveState,
 } from './lib/storage';
 import { useAccountSync } from './sync/useAccountSync';
+import { SEED_BOOKS } from './data/seedBooks';
 import type {
   AudioResource,
+  BookCloudAudioMeta,
+  BookCloudPdfMeta,
   BookItem,
   BookStatus,
   CustomTopicDef,
@@ -62,6 +66,7 @@ export function App() {
   const { notify } = useFeedback();
   const [state, setState] = useState<LexiScopeState>(() => loadState());
   const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [libraryManagerOpen, setLibraryManagerOpen] = useState(false);
   const [readerBookId, setReaderBookId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -81,6 +86,18 @@ export function App() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const currentAccountId = accountSnapshot.user?.id ?? null;
+  const prevAccountIdRef = useRef<string | null>(currentAccountId);
+
+  // 账号登录/切换/退出时清理可能属于上一账号的阅读器与定位焦点，避免跨账号残影
+  useEffect(() => {
+    if (prevAccountIdRef.current === currentAccountId) return;
+    prevAccountIdRef.current = currentAccountId;
+    setReaderBookId(null);
+    setLibraryFocusBookId(null);
+    setAudioFocusTarget(null);
+    setLibraryManagerOpen(false);
+  }, [currentAccountId]);
 
   const activeReadingBooks = getActiveReadingBooks(state.books);
   const todayMinutes = getTodayMinutes(state.logs);
@@ -754,8 +771,8 @@ export function App() {
     []
   );
 
-  const handleUpdateProfile = useCallback((patch: ProfilePatch) => {
-    setState((prev) => applyProfilePatch(prev, patch));
+  const handleUpdateProfile = useCallback((patch: ProfilePatch, now?: number) => {
+    setState((prev) => applyProfilePatch(prev, patch, now));
   }, []);
 
   const handleAddCustomTopic = useCallback(
@@ -972,91 +989,6 @@ export function App() {
     []
   );
 
-  const handleTrashSeries = useCallback(
-    (seriesName: string) => {
-      const targets = stateRef.current.books.filter((b) => b.series === seriesName);
-      if (targets.length === 0) return;
-
-      const targetIds = new Set(targets.map((b) => b.id));
-      const snapshots = targets.map((b) => ({ ...b, topics: [...b.topics] }));
-      const now = Date.now();
-
-      setState((prev) => ({
-        ...prev,
-        books: prev.books.filter((b) => !targetIds.has(b.id)),
-        trashedBooks: [
-          ...targets.map((b, idx) => ({
-            ...b,
-            isPinned: false,
-            trashedAt: now,
-            updatedAt: now + idx,
-          })),
-          ...prev.trashedBooks.filter((b) => !targetIds.has(b.id)),
-        ],
-      }));
-
-      showGlobalNotice(`已将书单「${seriesName}」（${targets.length} 本）移入垃圾箱，可随时找回`, {
-        onUndo: () => {
-          const restoreTime = Date.now();
-          setState((prev) => {
-            const existingIds = new Set(prev.books.map((b) => b.id));
-            const restored = snapshots
-              .filter((b) => !existingIds.has(b.id))
-              .map((b, idx) => ({
-                ...b,
-                trashedAt: undefined,
-                updatedAt: restoreTime + idx,
-              }));
-            return {
-              ...prev,
-              books: [...restored, ...prev.books],
-              trashedBooks: prev.trashedBooks.filter((b) => !targetIds.has(b.id)),
-            };
-          });
-          showGlobalNotice(`已撤回删除，书单「${seriesName}」已恢复`, { durationMs: 2200 });
-        },
-      });
-    },
-    [showGlobalNotice]
-  );
-
-  const handleTrashBook = useCallback(
-    (bookId: string) => {
-      const target = stateRef.current.books.find((b) => b.id === bookId);
-      if (!target) return;
-
-      const snapshot: BookItem = { ...target, topics: [...target.topics] };
-      const now = Date.now();
-
-      setState((prev) => ({
-        ...prev,
-        books: prev.books.filter((b) => b.id !== bookId),
-        trashedBooks: [
-          { ...target, isPinned: false, trashedAt: now, updatedAt: now },
-          ...prev.trashedBooks.filter((b) => b.id !== bookId),
-        ],
-      }));
-
-      showGlobalNotice(`已将《${target.title}》移入垃圾箱，可随时找回`, {
-        onUndo: () => {
-          const restoreTime = Date.now();
-          setState((prev) => {
-            const alreadyInBooks = prev.books.some((b) => b.id === bookId);
-            return {
-              ...prev,
-              books: alreadyInBooks
-                ? prev.books
-                : [{ ...snapshot, trashedAt: undefined, updatedAt: restoreTime }, ...prev.books],
-              trashedBooks: prev.trashedBooks.filter((b) => b.id !== bookId),
-            };
-          });
-          showGlobalNotice(`已撤回，《${target.title}》已放回书库`, { durationMs: 2200 });
-        },
-      });
-    },
-    [showGlobalNotice]
-  );
-
   const handleRestoreBooks = useCallback(
     (bookIds: string[]) => {
       if (bookIds.length === 0) return;
@@ -1125,16 +1057,205 @@ export function App() {
       const idSet = new Set(bookIds);
       const removedCount = stateRef.current.trashedBooks.filter((b) => idSet.has(b.id)).length;
       if (removedCount === 0) return;
+      const now = Date.now();
+
+      setState((prev) => {
+        const nextTs: Record<string, number> = { ...(prev.bookTombstoneTimestamps ?? {}) };
+        for (const id of bookIds) nextTs[id] = now;
+        return {
+          ...prev,
+          trashedBooks: prev.trashedBooks.filter((b) => !idSet.has(b.id)),
+          permanentlyDeletedBookIds: Array.from(new Set([...prev.permanentlyDeletedBookIds, ...bookIds])),
+          bookTombstoneTimestamps: nextTs,
+        };
+      });
+
+      showGlobalNotice(`已从回收站彻底删除 ${removedCount} 本书（内置仓库书可随时在「仓库与推荐目录」重装）`, {
+        durationMs: 2800,
+      });
+    },
+    [showGlobalNotice]
+  );
+
+  const handleBatchUpdateBooks = useCallback(
+    (bookIds: string[], patch: Partial<BookItem>) => {
+      if (bookIds.length === 0) return;
+      const idSet = new Set(bookIds);
+      const prevSnapshots = stateRef.current.books
+        .filter((b) => idSet.has(b.id))
+        .map((b) => ({ ...b, topics: [...b.topics] }));
+      if (prevSnapshots.length === 0) return;
+      const now = Date.now();
+      const today = getLocalDateKey();
 
       setState((prev) => ({
         ...prev,
-        trashedBooks: prev.trashedBooks.filter((b) => !idSet.has(b.id)),
-        permanentlyDeletedBookIds: Array.from(new Set([...prev.permanentlyDeletedBookIds, ...bookIds])),
+        books: prev.books.map((b) => {
+          if (!idSet.has(b.id)) return b;
+          const nextStatus = patch.status ?? b.status;
+          const nextPatch: Partial<BookItem> = {};
+          for (const [k, v] of Object.entries(patch)) {
+            if (v !== undefined) (nextPatch as Record<string, unknown>)[k] = v;
+          }
+          return {
+            ...b,
+            ...nextPatch,
+            ...(nextStatus === 'done'
+              ? {
+                  progressPercent: 100,
+                  isPinned: false,
+                  finishedAt: b.finishedAt ?? today,
+                  completedCount: Math.max(1, getBookCompletedCount(b)),
+                }
+              : {}),
+            ...(nextStatus !== 'reading' && patch.status !== undefined ? { isPinned: false } : {}),
+            updatedAt: now,
+          };
+        }),
       }));
 
-      showGlobalNotice(`已从垃圾箱彻底删除 ${removedCount} 本书`, { durationMs: 2400 });
+      showGlobalNotice(`已批量更新 ${prevSnapshots.length} 本书`, {
+        onUndo: () => {
+          const restoreTs = Date.now();
+          const snapMap = new Map(prevSnapshots.map((s) => [s.id, s]));
+          setState((prev) => ({
+            ...prev,
+            books: prev.books.map((b) => {
+              const old = snapMap.get(b.id);
+              return old ? { ...old, updatedAt: restoreTs } : b;
+            }),
+          }));
+          showGlobalNotice('已撤销批量更新', { durationMs: 2200 });
+        },
+      });
     },
     [showGlobalNotice]
+  );
+
+  const handleBatchTrashBooks = useCallback(
+    (bookIds: string[]) => {
+      if (bookIds.length === 0) return;
+      const idSet = new Set(bookIds);
+      const targets = stateRef.current.books.filter((b) => idSet.has(b.id));
+      if (targets.length === 0) return;
+      const snapshots = targets.map((b) => ({ ...b, topics: [...b.topics] }));
+      const now = Date.now();
+
+      setState((prev) => ({
+        ...prev,
+        books: prev.books.filter((b) => !idSet.has(b.id)),
+        trashedBooks: [
+          ...targets.map((b, idx) => ({
+            ...b,
+            isPinned: false,
+            trashedAt: now,
+            updatedAt: now + idx,
+          })),
+          ...prev.trashedBooks.filter((b) => !idSet.has(b.id)),
+        ],
+      }));
+
+      showGlobalNotice(`已将 ${targets.length} 本书移出书架（可在回收站找回）`, {
+        onUndo: () => {
+          const restoreTs = Date.now();
+          setState((prev) => {
+            const existing = new Set(prev.books.map((b) => b.id));
+            const restored = snapshots
+              .filter((b) => !existing.has(b.id))
+              .map((b, idx) => ({ ...b, trashedAt: undefined, updatedAt: restoreTs + idx }));
+            return {
+              ...prev,
+              books: [...restored, ...prev.books],
+              trashedBooks: prev.trashedBooks.filter((b) => !idSet.has(b.id)),
+            };
+          });
+          showGlobalNotice('已撤销移出书架', { durationMs: 2200 });
+        },
+      });
+    },
+    [showGlobalNotice]
+  );
+
+  const handleReinstallRepoBooks = useCallback(
+    (bookIds: string[]) => {
+      if (bookIds.length === 0) return;
+      const idSet = new Set(bookIds);
+      const now = Date.now();
+      const seedMap = new Map(SEED_BOOKS.map((b) => [b.id, b]));
+      const prevState = stateRef.current;
+      const existingIds = new Set(prevState.books.map((b) => b.id));
+      const trashedMap = new Map(prevState.trashedBooks.map((b) => [b.id, b]));
+
+      const toAdd: BookItem[] = [];
+      let idx = 0;
+      for (const id of idSet) {
+        if (existingIds.has(id)) continue;
+        const fromTrash = trashedMap.get(id);
+        if (fromTrash) {
+          toAdd.push({ ...fromTrash, trashedAt: undefined, updatedAt: now + idx });
+          idx += 1;
+          continue;
+        }
+        const seed = seedMap.get(id);
+        if (seed) {
+          toAdd.push({ ...seed, topics: [...seed.topics], updatedAt: now + idx });
+          idx += 1;
+        }
+      }
+      if (toAdd.length === 0) return;
+      const addedIds = new Set(toAdd.map((b) => b.id));
+
+      setState((prev) => {
+        const nextTs: Record<string, number> = { ...(prev.bookTombstoneTimestamps ?? {}) };
+        for (const id of addedIds) delete nextTs[id];
+        return {
+          ...prev,
+          books: [...toAdd, ...prev.books],
+          trashedBooks: prev.trashedBooks.filter((b) => !addedIds.has(b.id)),
+          permanentlyDeletedBookIds: prev.permanentlyDeletedBookIds.filter((id) => !addedIds.has(id)),
+          bookTombstoneTimestamps: nextTs,
+        };
+      });
+
+      showGlobalNotice(`已将 ${toAdd.length} 本书重新加载回自由书库`, {
+        onUndo: () => {
+          setState((prev) => ({
+            ...prev,
+            books: prev.books.filter((b) => !addedIds.has(b.id)),
+            trashedBooks: prevState.trashedBooks,
+            permanentlyDeletedBookIds: prevState.permanentlyDeletedBookIds,
+            bookTombstoneTimestamps: prevState.bookTombstoneTimestamps,
+          }));
+          showGlobalNotice('已撤销重装', { durationMs: 2200 });
+        },
+      });
+    },
+    [showGlobalNotice]
+  );
+
+  const handleUpdateBookCloudMedia = useCallback(
+    (
+      bookId: string,
+      patch: { cloudPdf?: BookCloudPdfMeta | null; cloudAudio?: BookCloudAudioMeta | null }
+    ) => {
+      const now = Date.now();
+      setState((prev) => ({
+        ...prev,
+        books: prev.books.map((b) => {
+          if (b.id !== bookId) return b;
+          const next: BookItem = { ...b, updatedAt: now };
+          if ('cloudPdf' in patch) {
+            next.cloudPdf = patch.cloudPdf ?? undefined;
+            if (patch.cloudPdf) next.isAcquired = true;
+          }
+          if ('cloudAudio' in patch) {
+            next.cloudAudio = patch.cloudAudio ?? undefined;
+          }
+          return next;
+        }),
+      }));
+    },
+    []
   );
 
   const handleAddAudioResource = useCallback(
@@ -1240,7 +1361,7 @@ export function App() {
         onOpenCommandPalette={openCommandPalette}
         onOpenSettings={() => openSettingsModal('calibration')}
       >
-        <div key={activeTab} className="view-enter">
+        <div key={`${activeTab}:${currentAccountId ?? 'guest'}`} className="view-enter">
           {activeTab === 'today' && (
             <TodayView
               state={state}
@@ -1264,29 +1385,45 @@ export function App() {
           )}
 
           {activeTab === 'library' && (
-            <LibraryView
-              state={state}
-              onStartReading={handleStartReading}
-              onOpenReader={handleOpenReader}
-              focusBookId={libraryFocusBookId}
-              onFocusBookHandled={handleLibraryFocusHandled}
-              onDecrementCompleted={handleDecrementCompletedCount}
-              onRevertDone={handleRevertDone}
-              onReturnToWant={handleReturnToWant}
-              onCancelReread={handleCancelReread}
-              onToggleAcquired={handleToggleAcquired}
-              onMarkDone={handleMarkDone}
-              onDropBook={handleDropBook}
-              onUpdateNote={handleUpdateBookNote}
-              onSaveBook={handleSaveBook}
-              onBatchImportBooks={handleBatchImportBooks}
-              onTrashSeries={handleTrashSeries}
-              onTrashBook={handleTrashBook}
-              onRestoreSeries={handleRestoreSeries}
-              onRestoreBooks={handleRestoreBooks}
-              onPermanentlyDeleteTrashed={handlePermanentlyDeleteTrashed}
-              onOpenPromptConfig={() => openSettingsModal('ai')}
-            />
+            libraryManagerOpen ? (
+              <LibraryManagerView
+                state={state}
+                isLoggedIn={Boolean(accountSnapshot.user)}
+                onBack={() => setLibraryManagerOpen(false)}
+                onBatchUpdateBooks={handleBatchUpdateBooks}
+                onBatchTrashBooks={handleBatchTrashBooks}
+                onRestoreBooks={handleRestoreBooks}
+                onRestoreSeries={handleRestoreSeries}
+                onPermanentlyDeleteTrashed={handlePermanentlyDeleteTrashed}
+                onReinstallRepoBooks={handleReinstallRepoBooks}
+                onUpdateBookCloudMedia={handleUpdateBookCloudMedia}
+                onNotify={showGlobalNotice}
+              />
+            ) : (
+              <LibraryView
+                state={state}
+                accountId={currentAccountId}
+                isLoggedIn={Boolean(accountSnapshot.user)}
+                onStartReading={handleStartReading}
+                onOpenReader={handleOpenReader}
+                focusBookId={libraryFocusBookId}
+                onFocusBookHandled={handleLibraryFocusHandled}
+                onDecrementCompleted={handleDecrementCompletedCount}
+                onRevertDone={handleRevertDone}
+                onReturnToWant={handleReturnToWant}
+                onCancelReread={handleCancelReread}
+                onToggleAcquired={handleToggleAcquired}
+                onMarkDone={handleMarkDone}
+                onDropBook={handleDropBook}
+                onUpdateNote={handleUpdateBookNote}
+                onSaveBook={handleSaveBook}
+                onBatchImportBooks={handleBatchImportBooks}
+                onUpdateBookCloudMedia={handleUpdateBookCloudMedia}
+                onOpenManager={() => setLibraryManagerOpen(true)}
+                onOpenPromptConfig={() => openSettingsModal('ai')}
+                onNotify={showGlobalNotice}
+              />
+            )
           )}
 
           {activeTab === 'audio' && (
@@ -1347,6 +1484,11 @@ export function App() {
         onLogout={logoutFromAccount}
         onSyncNow={syncNow}
         onImportState={handleImportState}
+        onOpenLibraryManager={() => {
+          setSettingsOpen(false);
+          setActiveTab('library');
+          setLibraryManagerOpen(true);
+        }}
       />
 
       {readerBook && (

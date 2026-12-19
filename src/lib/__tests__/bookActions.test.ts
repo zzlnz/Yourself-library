@@ -25,24 +25,55 @@ function makeBook(overrides: Partial<BookItem> = {}): BookItem {
 }
 
 describe('S4 阅读意图解析器', () => {
-  it('可用性：内置 PDF 优先，避免既内置可读又待获取', () => {
+  it('可用性：内置 PDF 优先，兼容云端/本机 PDF 与离线缓存标记', () => {
     expect(getBookAvailability(makeBook({ isAcquired: true }), true)).toEqual({
       localPdf: true,
+      pdfSource: 'builtin',
+      isOfflineCached: false,
       owned: false,
       missing: false,
       readableNow: true,
     });
     expect(getBookAvailability(makeBook({ isAcquired: true }), false)).toEqual({
       localPdf: false,
+      pdfSource: null,
+      isOfflineCached: false,
       owned: true,
       missing: false,
       readableNow: true,
     });
     expect(getBookAvailability(makeBook({ isAcquired: false }), false)).toEqual({
       localPdf: false,
+      pdfSource: null,
+      isOfflineCached: false,
       owned: false,
       missing: true,
       readableNow: false,
+    });
+    expect(
+      getBookAvailability(makeBook({ isAcquired: false }), false, {
+        hasCloudPdf: true,
+        isOfflineCached: true,
+      })
+    ).toEqual({
+      localPdf: true,
+      pdfSource: 'cloud',
+      isOfflineCached: true,
+      owned: false,
+      missing: false,
+      readableNow: true,
+    });
+    expect(
+      getBookAvailability(makeBook({ isAcquired: false }), false, {
+        hasLocalUploadedPdf: true,
+      })
+    ).toEqual({
+      localPdf: true,
+      pdfSource: 'local-file',
+      isOfflineCached: true,
+      owned: false,
+      missing: false,
+      readableNow: true,
     });
   });
 

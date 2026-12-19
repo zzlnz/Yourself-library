@@ -117,6 +117,33 @@ export function savePersistedPdfReaderState(bookId: string, state: PersistedPdfR
   }
 }
 
+/** 轻量读取续读页码与书签数，供书库行与详情面板直显 */
+export function getBookReadingResumeSummary(
+  bookId: string,
+  progressPercent: number
+): { currentPage: number | null; bookmarkCount: number } {
+  const storage = getStorage();
+  if (!storage) return { currentPage: null, bookmarkCount: 0 };
+  try {
+    const raw = storage.getItem(readerStateStorageKey(bookId));
+    if (!raw) return { currentPage: null, bookmarkCount: 0 };
+    const parsed = JSON.parse(raw) as { currentPage?: unknown; bookmarks?: unknown } | null;
+    if (!parsed || typeof parsed !== 'object') return { currentPage: null, bookmarkCount: 0 };
+    const bookmarkCount = Array.isArray(parsed.bookmarks)
+      ? parsed.bookmarks.filter((n) => typeof n === 'number' && Number.isFinite(n) && n >= 1).length
+      : 0;
+    const rawPage =
+      typeof parsed.currentPage === 'number' && Number.isFinite(parsed.currentPage)
+        ? Math.floor(parsed.currentPage)
+        : null;
+    const currentPage =
+      progressPercent > 0 && rawPage !== null && rawPage >= 1 ? rawPage : null;
+    return { currentPage, bookmarkCount };
+  } catch {
+    return { currentPage: null, bookmarkCount: 0 };
+  }
+}
+
 export interface BookPageSnapshotBackup {
   persistedRaw: string | null;
   legacyPage: number | null;

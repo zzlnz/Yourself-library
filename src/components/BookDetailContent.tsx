@@ -12,20 +12,42 @@ import {
   ExternalLink,
   FolderCheck,
   Headphones,
+  Loader2,
   Minus,
+  Pause,
   Pin,
+  Play,
   RotateCcw,
   RotateCw,
+  Sparkles,
   Undo2,
+  Upload,
 } from 'lucide-react';
-import { formatBookLexile, getTopicMeta, LEXILE_PREFIX_META, STAGE_META } from '../data/rulesAndMilestones';
-import { getBookAvailability, resolveBookPrimaryAction } from '../lib/bookActions';
+import { useLocalAudioActions, useLocalAudioMeta } from '../audio/LocalAudioProvider';
+import { formatBookLexile, getAllTopics, getTopicMeta, LEXILE_PREFIX_META, STAGE_META } from '../data/rulesAndMilestones';
+import { enrichBooksInBatches, formatAiProviderLabel } from '../lib/aiApi';
+import {
+  resolveBookAudioTrack,
+  resolveBookMediaAvailability,
+  resolveBookPrimaryAction,
+} from '../lib/bookActions';
 import { copyTextToClipboard } from '../lib/clipboard';
 import { assessBookReadability } from '../lib/ieltsEngine';
-import { getBookAudioTrack, getBookPdfAsset, useLibraryManifest } from '../lib/libraryManifest';
+import { getBookPdfAsset, useLibraryManifest } from '../lib/libraryManifest';
+import { useLocalMediaIndex } from '../lib/localPdfStore';
+import { fetchCloudMediaStatus, saveBookMediaAsset } from '../lib/mediaApi';
 import { getBookCompletedCount, getEffectiveBookWords } from '../lib/metrics';
 import { openLexileHubWithBookTitle } from '../lib/openLibrary';
-import type { BookItem, BookMatchLevel, CustomTopicDef, LanguageAbilitySnapshot } from '../types/lexiscope';
+import { getBookReadingResumeSummary } from '../lib/pdfReaderState';
+import { formatDurationClock } from '../lib/readerSession';
+import type {
+  BookCloudAudioMeta,
+  BookCloudPdfMeta,
+  BookItem,
+  BookMatchLevel,
+  CustomTopicDef,
+  LanguageAbilitySnapshot,
+} from '../types/lexiscope';
 import { BookCover } from './BookCover';
 import { LexileBadge } from './LexileBadge';
 
@@ -35,6 +57,8 @@ interface BookDetailContentProps {
   ability?: LanguageAbilitySnapshot;
   /** 移动端弹窗标题已显示书名，隐藏正文重复书名行 */
   hideTitle?: boolean;
+  isLoggedIn?: boolean;
+  knownSeries?: string[];
   onStartReading: (bookId: string) => void;
   onOpenReader: (bookId: string) => void;
   onDecrementCompleted: (bookId: string) => void;
@@ -45,6 +69,12 @@ interface BookDetailContentProps {
   onDropBook: (bookId: string) => void;
   onToggleAcquired: (bookId: string) => void;
   onUpdateNote: (bookId: string, note: string) => void;
+  onUpdateBookCloudMedia?: (
+    bookId: string,
+    patch: { cloudPdf?: BookCloudPdfMeta | null; cloudAudio?: BookCloudAudioMeta | null }
+  ) => void;
+  onApplyAiMeta?: (bookId: string, patch: Partial<BookItem>) => void;
+  onNotify?: (msg: string) => void;
   onOpenFullEdit: (book: BookItem) => void;
   onAfterAction?: () => void;
 }
@@ -73,6 +103,8 @@ export function BookDetailContent({
   customTopics = [],
   ability,
   hideTitle = false,
+  isLoggedIn = false,
+  knownSeries = [],
   onStartReading,
   onOpenReader,
   onDecrementCompleted,
@@ -83,6 +115,9 @@ export function BookDetailContent({
   onDropBook,
   onToggleAcquired,
   onUpdateNote,
+  onUpdateBookCloudMedia,
+  onApplyAiMeta,
+  onNotify,
   onOpenFullEdit,
   onAfterAction,
 }: BookDetailContentProps) {
@@ -93,14 +128,88 @@ export function BookDetailContent({
   const [noteStatus, setNoteStatus] = useState<NoteSaveStatus>('idle');
   const [noteSavedAt, setNoteSavedAt] = useState('');
   const [copiedKey, setCopiedKey] = useState<'book' | 'book_pdf' | 'series' | 'lexile' | null>(null);
+  const [mediaBusy, setMediaBusy] = useState<'pdf' | 'audio' | 'ai' | null>(null);
   const { manifest } = useLibraryManifest();
+  const { items: localMediaItems } = useLocalMediaIndex();
+  const { currentTrack, isPlaying } = useLocalAudioMeta();
+  const { toggle: toggleAudio } = useLocalAudioActions();
   const pdfAsset = getBookPdfAsset(manifest, book.id);
-  const audioTrack = getBookAudioTrack(manifest, book.id);
-  const hasPdf = Boolean(pdfAsset);
-  const availability = getBookAvailability(book, hasPdf);
+  const availability = resolveBookMediaAvailability(book, manifest, localMediaItems);
+  const audioTrack = resolveBookAudioTrack(book, manifest, localMediaItems);
+  const hasPdf = availability.localPdf;
   const primaryAction = resolveBookPrimaryAction(book, hasPdf);
+  const resume = getBookReadingResumeSummary(book.id, book.progressPercent);
+  const pdfBytes = pdfAsset?.bytes ?? book.cloudPdf?.bytes ?? localMediaItems[`pdf:${book.id}`]?.bytes ?? 0;
+  const isThisAudioPlaying = Boolean(audioTrack && currentTrack?.id === audioTrack.id && isPlaying);
   const defaultFindOpen = !hasPdf && (book.status === 'want' || book.status === 'dropped');
   const [findBookOpen, setFindBookOpen] = useState(defaultFindOpen);
+
+  const handleUploadAsset = async (kind: 'pdf' | 'audio', file: File) => {
+    setMediaBusy(kind);
+    try {
+      const cloudStatus = await fetchCloudMediaStatus();
+      const saved = await saveBookMediaAsset(book.id, kind, file, {
+        isLoggedIn,
+        cloudEnabled: cloudStatus.enabled,
+        fileName: file.name,
+      });
+      if (saved.storage === 'cloud') {
+        if (saved.kind === 'pdf') onUpdateBookCloudMedia?.(book.id, { cloudPdf: saved.cloudPdf });
+        else onUpdateBookCloudMedia?.(book.id, { cloudAudio: saved.cloudAudio });
+        onNotify?.(`已上传至私有 R2 云端：${file.name}`);
+      } else {
+        onNotify?.(`已保存在本机 IndexedDB：${file.name}`);
+      }
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : '保存文件失败');
+    } finally {
+      setMediaBusy(null);
+    }
+  };
+
+  const handleAiVerifyBook = async () => {
+    setMediaBusy('ai');
+    try {
+      const resp = await enrichBooksInBatches(
+        [
+          {
+            clientId: book.id,
+            titleHint: book.title,
+            authorHint: book.author,
+            wordCount: book.estimatedWords,
+            localLexileHint: book.lexile,
+          },
+        ],
+        {
+          existingSeries: knownSeries,
+          allowedTopics: getAllTopics(customTopics).map((t) => ({ key: t.key, label: t.label })),
+        },
+        { batchSize: 1 }
+      );
+      const hit = resp.results[0];
+      if (!hit) {
+        onNotify?.(resp.warnings[0] || '内置 AI 暂不可用，可点下方「编辑完整字段」使用 Google Pro 网页版核验');
+        return;
+      }
+      onApplyAiMeta?.(book.id, {
+        title: hit.title,
+        author: hit.author,
+        series: hit.series,
+        stage: hit.stage,
+        lexile: hit.lexile,
+        lexilePrefix: hit.lexilePrefix,
+        lexileLabel: hit.lexileLabel,
+        lexileSource: hit.lexileSource,
+        highlightZh: hit.highlightZh,
+        userEditedMeta: true,
+      });
+      onNotify?.(`已通过 ${formatAiProviderLabel(resp.provider)} 完成本书核验补全`);
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'AI 核验失败');
+    } finally {
+      setMediaBusy(null);
+    }
+  };
 
   const noteDraftRef = useRef(noteDraft);
   const notePersistedRef = useRef(book.personalNote ?? '');
@@ -293,7 +402,11 @@ export function BookDetailContent({
                   style={{ backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' }}
                 >
                   <BookOpenCheck className="w-3 h-3" aria-hidden="true" />
-                  内置可读
+                  {availability.pdfSource === 'cloud'
+                    ? '云端 R2 直读'
+                    : availability.pdfSource === 'local-file'
+                      ? '本机已存直读'
+                      : '内置可读'}
                 </span>
               ) : availability.owned ? (
                 <span
@@ -305,13 +418,28 @@ export function BookDetailContent({
                 </span>
               ) : null}
               {audioTrack && (
-                <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1"
-                  style={{ backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }}
+                <button
+                  type="button"
+                  onClick={() => toggleAudio(audioTrack)}
+                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-transform active:scale-95"
+                  style={
+                    isThisAudioPlaying
+                      ? { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
+                      : { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
+                  }
+                  title={isThisAudioPlaying ? '点击暂停配套音频' : '点击直接试听配套音频'}
                 >
+                  {isThisAudioPlaying ? (
+                    <Pause className="w-3 h-3" aria-hidden="true" />
+                  ) : (
+                    <Play className="w-3 h-3" aria-hidden="true" />
+                  )}
                   <Headphones className="w-3 h-3" aria-hidden="true" />
-                  含配套音频
-                </span>
+                  <span>
+                    {isThisAudioPlaying ? '暂停音频' : '试听音频'}
+                    {audioTrack.durationSec ? ` ${formatDurationClock(audioTrack.durationSec)}` : ''}
+                  </span>
+                </button>
               )}
             </div>
           </div>
@@ -813,6 +941,71 @@ export function BookDetailContent({
           className="w-full rounded-2xl p-3 text-xs sm:text-sm focus:outline-none"
           style={{ backgroundColor: 'var(--bg-subtle)' }}
         />
+      </div>
+
+      {/* 续读页码 / 书签 / 文件体积快捷信息与素材绑定区 */}
+      <div className="rounded-2xl p-3 space-y-2 editorial-subtle text-xs">
+        {(resume.currentPage || resume.bookmarkCount > 0 || pdfBytes > 0) && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-mono-num" style={{ color: 'var(--text-secondary)' }}>
+            {resume.currentPage && <span>上次读到第 {resume.currentPage} 页</span>}
+            {resume.bookmarkCount > 0 && <span>{resume.bookmarkCount} 个书签</span>}
+            {pdfBytes > 0 && (
+              <span>
+                PDF {(pdfBytes / (1024 * 1024)).toFixed(pdfBytes >= 10 * 1024 * 1024 ? 0 : 1)} MB
+              </span>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <label
+            className="px-2.5 py-1.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          >
+            {mediaBusy === 'pdf' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+            <span>{availability.pdfSource === 'cloud' || availability.pdfSource === 'local-file' ? '替换 PDF' : '上传 PDF'}</span>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              className="hidden"
+              disabled={mediaBusy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleUploadAsset('pdf', file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          <label
+            className="px-2.5 py-1.5 rounded-full text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          >
+            {mediaBusy === 'audio' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Headphones className="w-3 h-3" />}
+            <span>{audioTrack ? '替换音频' : '绑定音频'}</span>
+            <input
+              type="file"
+              accept=".mp3,.m4a,.ogg,.wav"
+              className="hidden"
+              disabled={mediaBusy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleUploadAsset('audio', file);
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {onApplyAiMeta && (
+            <button
+              type="button"
+              disabled={mediaBusy !== null}
+              onClick={() => void handleAiVerifyBook()}
+              className="px-2.5 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: 'var(--accent-gold-soft)', color: 'var(--accent-gold)' }}
+            >
+              {mediaBusy === 'ai' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              <span>AI 核验补全</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 完整编辑入口（无框轻幽灵） */}

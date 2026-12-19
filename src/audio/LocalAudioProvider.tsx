@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { toLibraryAssetUrl, type LibraryAudioTrack } from '../lib/libraryManifest';
+import { getLocalMediaRecord } from '../lib/localPdfStore';
+import { requestCloudAudioStreamUrl } from '../lib/mediaApi';
 
 export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5] as const;
 const RATE_STORAGE_KEY = 'lexiscope:audio-rate';
@@ -23,6 +25,23 @@ function loadStoredRate(): number {
   }
 }
 
+function getAudioLoadErrorMessage(): string {
+  const remoteBase = import.meta.env.VITE_LIBRARY_BASE_URL;
+  const hasRemoteBase = typeof remoteBase === 'string' && remoteBase.trim().length > 0;
+  if (hasRemoteBase || !import.meta.env.DEV) {
+    return '音频加载失败，请检查网络连接后重试。';
+  }
+  return '音频加载失败，请确认已运行 npm run library:sync。';
+}
+
+export interface LocalAudioMetaState {
+  currentTrack: LibraryAudioTrack | null;
+  isPlaying: boolean;
+  rate: number;
+  error: string | null;
+  hasEnded: boolean;
+}
+
 export interface LocalAudioState {
   currentTrack: LibraryAudioTrack | null;
   isPlaying: boolean;
@@ -31,7 +50,8 @@ export interface LocalAudioState {
   duration: number;
   rate: number;
   error: string | null;
-  /** 本次会话已听秒数：仅累计实际播放且页面可见的时间 */
+  hasEnded: boolean;
+  /** 本次会话已听秒数：仅累计实际播放、非缓冲且页面可见的时间 */
   sessionSeconds: number;
 }
 
@@ -50,6 +70,7 @@ export interface LocalAudioActions {
   getActiveTrackId: () => string | null;
 }
 
+const LocalAudioMetaContext = createContext<LocalAudioMetaState | null>(null);
 const LocalAudioStateContext = createContext<LocalAudioState | null>(null);
 const LocalAudioActionsContext = createContext<LocalAudioActions | null>(null);
 
@@ -63,6 +84,21 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const trackRef = useRef<LibraryAudioTrack | null>(null);
   const errorRef = useRef<string | null>(null);
+  const activeObjectUrlRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+
+  const revokeActiveObjectUrl = useCallback(() => {
+    if (activeObjectUrlRef.current) {
+      try {
+        URL.revokeObjectURL(activeObjectUrlRef.current);
+      } catch {
+        // ignore
+      }
+      activeObjectUrlRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => revokeActiveObjectUrl(), [revokeActiveObjectUrl]);
 
   const [currentTrack, setCurrentTrack] = useState<LibraryAudioTrack | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -71,6 +107,7 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState<number>(() => loadStoredRate());
   const [error, setError] = useState<string | null>(null);
+  const [hasEnded, setHasEnded] = useState(false);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [pageVisible, setPageVisible] = useState(() =>
     typeof document === 'undefined' ? true : document.visibilityState === 'visible'
@@ -102,9 +139,9 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
     }
   }, [rate]);
 
-  // 本次会话计时：仅累计实际播放且页面可见的时间
+  // 本次会话计时：仅累计实际播放、未处于缓冲且页面可见的时间
   useEffect(() => {
-    if (!isPlaying || !pageVisible || !currentTrack) {
+    if (!isPlaying || isBuffering || !pageVisible || !currentTrack) {
       lastTickRef.current = null;
       return;
     }
@@ -120,7 +157,7 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
       window.clearInterval(timer);
       lastTickRef.current = null;
     };
-  }, [isPlaying, pageVisible, currentTrack]);
+  }, [isPlaying, isBuffering, pageVisible, currentTrack]);
 
   const attemptPlay = useCallback(() => {
     const audio = audioRef.current;
@@ -149,23 +186,79 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
   const loadAndPlay = useCallback(
     (track: LibraryAudioTrack) => {
       const audio = audioRef.current;
+      const seq = loadSeqRef.current + 1;
+      loadSeqRef.current = seq;
       trackRef.current = track;
+      revokeActiveObjectUrl();
       setCurrentTrack(track);
       setCurrentTime(0);
       setDuration(track.durationSec ?? 0);
       setError(null);
+      setHasEnded(false);
       setIsPlaying(false);
       setIsBuffering(false);
       setSessionSeconds(0);
       if (!audio) return;
       audio.pause();
-      audio.src = toLibraryAssetUrl(track.file);
-      audio.load();
-      audio.playbackRate = rateRef.current;
-      audio.defaultPlaybackRate = rateRef.current;
-      attemptPlay();
+
+      const applySrcAndPlay = (src: string, objectUrl?: string) => {
+        if (loadSeqRef.current !== seq) {
+          if (objectUrl) {
+            try {
+              URL.revokeObjectURL(objectUrl);
+            } catch {
+              // ignore
+            }
+          }
+          return;
+        }
+        if (objectUrl) activeObjectUrlRef.current = objectUrl;
+        audio.src = src;
+        audio.load();
+        audio.playbackRate = rateRef.current;
+        audio.defaultPlaybackRate = rateRef.current;
+        attemptPlay();
+      };
+
+      if (track.sourceKind === 'local-idb' && track.bookId) {
+        setIsBuffering(true);
+        void getLocalMediaRecord(track.bookId, 'audio')
+          .then((record) => {
+            if (loadSeqRef.current !== seq) return;
+            if (!record) {
+              setIsBuffering(false);
+              setError('未找到本机保存的配套音频文件。');
+              return;
+            }
+            const objectUrl = URL.createObjectURL(record.blob);
+            applySrcAndPlay(objectUrl, objectUrl);
+          })
+          .catch(() => {
+            if (loadSeqRef.current !== seq) return;
+            setIsBuffering(false);
+            setError('读取本机配套音频失败，请重试。');
+          });
+        return;
+      }
+
+      if (track.sourceKind === 'cloud-r2' && track.bookId) {
+        setIsBuffering(true);
+        void requestCloudAudioStreamUrl(track.bookId)
+          .then((streamUrl) => {
+            if (loadSeqRef.current !== seq) return;
+            applySrcAndPlay(streamUrl);
+          })
+          .catch((err: unknown) => {
+            if (loadSeqRef.current !== seq) return;
+            setIsBuffering(false);
+            setError(err instanceof Error ? err.message : '获取云端音频播放链接失败。');
+          });
+        return;
+      }
+
+      applySrcAndPlay(toLibraryAssetUrl(track.file));
     },
-    [attemptPlay]
+    [attemptPlay, revokeActiveObjectUrl]
   );
 
   const playTrack = useCallback(
@@ -238,6 +331,7 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
     const clamped = Math.max(0, Math.min(Math.max(0, rawMax), value));
     audio.currentTime = clamped;
     setCurrentTime(clamped);
+    setHasEnded(false);
   }, []);
 
   const seekBy = useCallback((deltaSec: number) => {
@@ -250,6 +344,7 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
     const next = Math.max(0, Math.min(Math.max(0, rawMax), audio.currentTime + deltaSec));
     audio.currentTime = next;
     setCurrentTime(next);
+    setHasEnded(false);
   }, []);
 
   const cycleRate = useCallback(() => {
@@ -264,7 +359,9 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const stop = useCallback(() => {
+    loadSeqRef.current += 1;
     trackRef.current = null;
+    revokeActiveObjectUrl();
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -277,8 +374,9 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
     setCurrentTime(0);
     setDuration(0);
     setError(null);
+    setHasEnded(false);
     setSessionSeconds(0);
-  }, []);
+  }, [revokeActiveObjectUrl]);
 
   const getActiveTrackId = useCallback(() => trackRef.current?.id ?? null, []);
 
@@ -298,6 +396,17 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
     [playTrack, toggle, pause, resume, seek, seekBy, cycleRate, resetSession, stop, getActiveTrackId]
   );
 
+  const metaValue = useMemo<LocalAudioMetaState>(
+    () => ({
+      currentTrack,
+      isPlaying,
+      rate,
+      error,
+      hasEnded,
+    }),
+    [currentTrack, isPlaying, rate, error, hasEnded]
+  );
+
   const stateValue = useMemo<LocalAudioState>(
     () => ({
       currentTrack,
@@ -307,16 +416,18 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
       duration,
       rate,
       error,
+      hasEnded,
       sessionSeconds,
     }),
-    [currentTrack, isPlaying, isBuffering, currentTime, duration, rate, error, sessionSeconds]
+    [currentTrack, isPlaying, isBuffering, currentTime, duration, rate, error, hasEnded, sessionSeconds]
   );
 
   return (
     <LocalAudioActionsContext.Provider value={actionsValue}>
-      <LocalAudioStateContext.Provider value={stateValue}>
-        {children}
-        <audio
+      <LocalAudioMetaContext.Provider value={metaValue}>
+        <LocalAudioStateContext.Provider value={stateValue}>
+          {children}
+          <audio
           ref={audioRef}
           data-lexiscope-local-audio="true"
           preload="metadata"
@@ -344,6 +455,7 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
             audio.playbackRate = rateRef.current;
             setIsPlaying(true);
             setIsBuffering(false);
+            setHasEnded(false);
             setError(null);
           }}
           onPlaying={() => setIsBuffering(false)}
@@ -359,19 +471,31 @@ export function LocalAudioProvider({ children }: { children: ReactNode }) {
           onEnded={(e) => {
             setIsPlaying(false);
             setIsBuffering(false);
-            setCurrentTime(0);
-            e.currentTarget.currentTime = 0;
+            setHasEnded(true);
+            const finalDuration =
+              Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0
+                ? e.currentTarget.duration
+                : trackRef.current?.durationSec ?? e.currentTarget.currentTime;
+            setCurrentTime(finalDuration);
           }}
           onError={() => {
             if (!trackRef.current) return;
             setIsPlaying(false);
             setIsBuffering(false);
-            setError('音频加载失败，请确认已运行 npm run library:sync。');
+            setError(getAudioLoadErrorMessage());
           }}
         />
-      </LocalAudioStateContext.Provider>
+        </LocalAudioStateContext.Provider>
+      </LocalAudioMetaContext.Provider>
     </LocalAudioActionsContext.Provider>
   );
+}
+
+/** 订阅低频播放元信息（是否播放、当前曲目、倍速、错误、是否播完），不随播放进度重渲染 */
+export function useLocalAudioMeta(): LocalAudioMetaState {
+  const ctx = useContext(LocalAudioMetaContext);
+  if (!ctx) throw new Error('useLocalAudioMeta 必须在 LocalAudioProvider 内使用');
+  return ctx;
 }
 
 export function useLocalAudioState(): LocalAudioState {

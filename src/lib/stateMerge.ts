@@ -20,33 +20,53 @@ import { CURRENT_SCHEMA_VERSION, mergeSeedData } from './storage';
 export function mergeLexiScopeStates(local: LexiScopeState, remote: LexiScopeState): LexiScopeState {
   const deletedSet = new Set<string>([...local.deletedLogIds, ...remote.deletedLogIds]);
 
-  // 1. 合并 logs（同一 id 若一端补填了体感与有效系数，优先保留带体感的记录）
+  // 1. 合并 logs（同一 id 本地优先保留最新体感；若仅远端有体感则保留远端体感）
   const logMap = new Map<string, InputLog>();
-  for (const log of [...remote.logs, ...local.logs]) {
+  for (const log of remote.logs) {
+    if (deletedSet.has(log.id)) continue;
+    logMap.set(log.id, log);
+  }
+  for (const log of local.logs) {
     if (deletedSet.has(log.id)) continue;
     const existing = logMap.get(log.id);
     if (!existing) {
       logMap.set(log.id, log);
-    } else if ((log.feeling || log.effectiveFactor !== undefined) && !existing.feeling && existing.effectiveFactor === undefined) {
+      continue;
+    }
+    const localHasFeeling = log.feeling !== undefined || log.effectiveFactor !== undefined;
+    const remoteHasFeeling = existing.feeling !== undefined || existing.effectiveFactor !== undefined;
+    if (localHasFeeling || !remoteHasFeeling) {
       logMap.set(log.id, log);
     }
   }
   const mergedLogs = Array.from(logMap.values()).sort((a, b) => b.createdAt - a.createdAt);
 
-  // 2. 合并 books 与 trashedBooks（LWW 按 updatedAt 较新态决定活跃或垃圾箱，并排除双端彻底删除墓碑）
-  const permDeletedBookSet = new Set<string>([
-    ...(local.permanentlyDeletedBookIds ?? []),
-    ...(remote.permanentlyDeletedBookIds ?? []),
-  ]);
+  // 2. 合并 books 与 trashedBooks（LWW 按 updatedAt 较新态决定活跃或垃圾箱，并配合墓碑时间戳支持仓库书重装解除旧墓碑）
+  const mergedTombstoneTs: Record<string, number> = {};
+  const registerTombstone = (id: string, ts?: number) => {
+    const normalized = typeof ts === 'number' && Number.isFinite(ts) ? ts : 0;
+    if (!(id in mergedTombstoneTs) || normalized > mergedTombstoneTs[id]) {
+      mergedTombstoneTs[id] = normalized;
+    }
+  };
+  for (const id of remote.permanentlyDeletedBookIds ?? []) {
+    registerTombstone(id, remote.bookTombstoneTimestamps?.[id]);
+  }
+  for (const id of local.permanentlyDeletedBookIds ?? []) {
+    registerTombstone(id, local.bookTombstoneTimestamps?.[id]);
+  }
+
   const bookEntryMap = new Map<string, { book: BookItem; trashed: boolean }>();
   const registerBook = (book: BookItem, trashed: boolean, isLocal: boolean) => {
-    if (permDeletedBookSet.has(book.id)) return;
     const existing = bookEntryMap.get(book.id);
     if (!existing) {
       bookEntryMap.set(book.id, { book, trashed });
       return;
     }
-    if (book.updatedAt > existing.book.updatedAt || (isLocal && book.updatedAt === existing.book.updatedAt)) {
+    if (
+      book.updatedAt > existing.book.updatedAt ||
+      (isLocal && book.updatedAt === existing.book.updatedAt)
+    ) {
       bookEntryMap.set(book.id, { book, trashed });
     }
   };
@@ -57,7 +77,19 @@ export function mergeLexiScopeStates(local: LexiScopeState, remote: LexiScopeSta
 
   const mergedActiveBooks: BookItem[] = [];
   const mergedTrashedBooks: BookItem[] = [];
-  for (const { book, trashed } of bookEntryMap.values()) {
+  const activeTombstoneIds = new Set<string>(Object.keys(mergedTombstoneTs));
+
+  for (const [id, { book, trashed }] of bookEntryMap.entries()) {
+    if (activeTombstoneIds.has(id)) {
+      const ts = mergedTombstoneTs[id];
+      const reinstalled = ts > 0 && book.updatedAt > ts;
+      if (reinstalled) {
+        activeTombstoneIds.delete(id);
+        delete mergedTombstoneTs[id];
+      } else {
+        continue;
+      }
+    }
     if (trashed) mergedTrashedBooks.push(book);
     else mergedActiveBooks.push(book);
   }
@@ -74,10 +106,14 @@ export function mergeLexiScopeStates(local: LexiScopeState, remote: LexiScopeSta
     }
   }
 
-  // 4. 合并 feelingHistory
+  // 4. 合并 feelingHistory（同 id 以 createdAt 较新态为准，相等时本机优先）
   const feelingMap = new Map<string, FeelingRecord>();
-  for (const rec of [...remote.feelingHistory, ...local.feelingHistory]) {
-    if (!feelingMap.has(rec.id)) {
+  for (const rec of remote.feelingHistory) {
+    feelingMap.set(rec.id, rec);
+  }
+  for (const rec of local.feelingHistory) {
+    const existing = feelingMap.get(rec.id);
+    if (!existing || rec.createdAt >= existing.createdAt) {
       feelingMap.set(rec.id, rec);
     }
   }
@@ -103,7 +139,8 @@ export function mergeLexiScopeStates(local: LexiScopeState, remote: LexiScopeSta
     profile,
     books: mergedActiveBooks,
     trashedBooks: mergedTrashedBooks,
-    permanentlyDeletedBookIds: Array.from(permDeletedBookSet),
+    permanentlyDeletedBookIds: Array.from(activeTombstoneIds),
+    bookTombstoneTimestamps: mergedTombstoneTs,
     customTopics: Array.from(customTopicMap.values()),
     audioResources: Array.from(audioMap.values()),
     logs: mergedLogs,

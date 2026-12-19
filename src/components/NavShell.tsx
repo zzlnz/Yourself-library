@@ -11,8 +11,9 @@ import {
   Sun,
   TrendingUp,
 } from 'lucide-react';
-import { useLocalAudioState } from '../audio/LocalAudioProvider';
+import { useLocalAudioMeta } from '../audio/LocalAudioProvider';
 import { getSyncStatusText } from '../lib/accountSync';
+import { useMediaQuery } from '../lib/useMediaQuery';
 import type { AccountSyncSnapshot, BookItem, NavTab, ThemePreference } from '../types/lexiscope';
 import { LocalAudioMiniPlayer } from './LocalAudioMiniPlayer';
 
@@ -95,7 +96,8 @@ export function NavShell({
     ? `已登录 ${account.user?.username ?? ''} · ${getSyncStatusText(account)}`
     : '';
   const themeLabel = theme === 'system' ? '跟随系统' : theme === 'dark' ? '深色暗室' : '浅色纸感';
-  const { currentTrack: miniAudioTrack } = useLocalAudioState();
+  const { currentTrack: miniAudioTrack } = useLocalAudioMeta();
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   return (
     <div className="min-h-dvh flex flex-col md:flex-row">
@@ -214,7 +216,7 @@ export function NavShell({
 
         {/* 侧栏底部安静区 */}
         <div className="p-3.5 space-y-2.5 border-t" style={{ borderColor: 'var(--border-hairline)' }}>
-          <LocalAudioMiniPlayer variant="sidebar" onLocateTrack={onLocateTrack} />
+          {isDesktop && <LocalAudioMiniPlayer variant="sidebar" onLocateTrack={onLocateTrack} />}
 
           {currentBook && activeTab !== 'today' && (
             <button
@@ -399,7 +401,7 @@ export function NavShell({
       </nav>
 
       {/* 移动端：迷你播放器固定在底部导航上方，切换 Tab 不中断 */}
-      <LocalAudioMiniPlayer variant="mobile" onLocateTrack={onLocateTrack} />
+      {!isDesktop && <LocalAudioMiniPlayer variant="mobile" onLocateTrack={onLocateTrack} />}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatBookLexile, getAllTopics, MAX_BOOK_TOPICS } from '../data/rulesAndMilestones';
+import { enrichBooksInBatches, formatAiProviderLabel } from '../lib/aiApi';
 import { buildAiBookLookupPrompt, extractKnownSeriesList } from '../lib/aiBookPrompt';
 import { normalizeBookTitle, parseSingleAiBookText, resolveTargetSeries } from '../lib/bookImporter';
 import { copyTextToClipboard } from '../lib/clipboard';
@@ -175,6 +176,7 @@ export function BookModal({
   const [aiPasteExpanded, setAiPasteExpanded] = useState(false);
   const [aiPasteText, setAiPasteText] = useState('');
   const [aiPasteError, setAiPasteError] = useState<string | null>(null);
+  const [builtinAiBusy, setBuiltinAiBusy] = useState(false);
   const [duplicateAction, setDuplicateAction] = useState<'overwrite' | 'create'>('overwrite');
   const aiCopyTimerRef = useRef<number | null>(null);
   const lastAiStatusRef = useRef('');
@@ -761,6 +763,62 @@ export function BookModal({
               {autoFillTab === 'ai' && (
                 <div className="space-y-2.5">
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {(title.trim() || exactSearchTitle.trim() || olQuery.trim()) && (
+                      <button
+                        type="button"
+                        disabled={builtinAiBusy}
+                        onClick={async () => {
+                          const targetTitle = (title.trim() || exactSearchTitle.trim() || olQuery.trim());
+                          setBuiltinAiBusy(true);
+                          setAiPasteError(null);
+                          try {
+                            const resp = await enrichBooksInBatches(
+                              [
+                                {
+                                  clientId: editingBook?.id ?? 'modal-book',
+                                  titleHint: targetTitle,
+                                  authorHint: author.trim() || undefined,
+                                  wordCount: Number(estimatedWords) || undefined,
+                                  localLexileHint: lexile.trim() ? Number(lexile.trim()) : null,
+                                },
+                              ],
+                              {
+                                existingSeries: extractKnownSeriesList(existingBooks),
+                                allowedTopics: getAllTopics(customTopics).map((t) => ({ key: t.key, label: t.label })),
+                              },
+                              { batchSize: 1 }
+                            );
+                            const hit = resp.results[0];
+                            if (!hit) {
+                              setAiPasteError(resp.warnings[0] || '内置 AI 暂不可用，可复制下方提示词使用 Google Pro 网页版核验');
+                              return;
+                            }
+                            setTitle(hit.title);
+                            if (hit.author) setAuthor(hit.author);
+                            if (hit.exactSearchTitle) setExactSearchTitle(hit.exactSearchTitle);
+                            if (hit.series) {
+                              setSeries(resolveTargetSeries(hit.series, hit.title, hit.lexile, hit.stage ?? stage, existingBooks, series));
+                            }
+                            if (hit.stage !== undefined) setStage(hit.stage);
+                            setLexile(hit.lexile !== null ? String(hit.lexile) : '');
+                            setLexilePrefix(hit.lexilePrefix ?? '');
+                            setLexileSource(hit.lexileSource);
+                            if (hit.topics.length > 0) setTopics(hit.topics.slice(0, MAX_BOOK_TOPICS) as TopicKey[]);
+                            if (hit.highlightZh) setHighlightZh(hit.highlightZh);
+                            setFilledNotice(`已通过 ${formatAiProviderLabel(resp.provider)} 核验并回填字段`);
+                          } catch (err) {
+                            setAiPasteError(err instanceof Error ? err.message : '内置 AI 查询失败');
+                          } finally {
+                            setBuiltinAiBusy(false);
+                          }
+                        }}
+                        className="px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        style={{ backgroundColor: 'var(--accent-gold-bright)', color: 'var(--text-on-gold)' }}
+                      >
+                        {builtinAiBusy ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Sparkles className="w-3 h-3" aria-hidden="true" />}
+                        <span>{builtinAiBusy ? '核验中…' : 'AI 一键核验补全'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleCopyAiPrompt(false)}

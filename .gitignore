@@ -1,0 +1,11 @@
+node_modules
+dist
+.DS_Store
+*.local
+
+# 内置书库：原始资源与同步生成物不进 Git（清单 src/data/libraryCatalog.json 需要提交）
+/library/
+/public/library/
+
+# 书库 Release 暂存目录（scripts/library-release.mjs 生成）
+/.release-library/

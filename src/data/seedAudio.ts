@@ -1,0 +1,108 @@
+import type { AudioResource } from '../types/lexiscope';
+
+const SEED_TS = 1;
+
+export const SEED_AUDIO: AudioResource[] = [
+  // Stage 1
+  {
+    id: 'audio-scishow-kids',
+    name: 'SciShow Kids',
+    stage: 1,
+    type: 'video',
+    topics: ['science', 'space', 'disaster', 'engineering'],
+    pairedSeries: ['NG Kids Level 1', 'DK Readers Level 1', 'NG Kids Level 2', 'DK Readers Level 2–3', 'Fact Tracker'],
+    description: '语速友好、画面丰富、科学解释清晰；建议打开纯英文字幕跟看，极度适合 Stage 1 视觉+听觉双通道点火。',
+    url: 'https://www.youtube.com/@SciShowKids',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-natgeo-kids',
+    name: 'Nat Geo Kids',
+    stage: 1,
+    type: 'video',
+    topics: ['ocean', 'science', 'ancient', 'space'],
+    pairedSeries: ['NG Kids Level 1', 'NG Kids Level 2', 'NG Kids Level 2–3'],
+    description: '《国家地理少儿》官方短视频与动物探险频道，和 NG Kids 图鉴书单无缝共享高频生态词汇。',
+    url: 'https://www.youtube.com/@natgeokids',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-bbc-6min',
+    name: 'BBC 6 Minute English（科技/自然专集）',
+    stage: 1,
+    type: 'podcast',
+    topics: ['science', 'engineering', 'ocean', 'disaster'],
+    description: '每期 6 分钟的英式自然对话，官网提供完整文字稿；专挑科技、太空、海洋、气候主题期数听。',
+    url: 'https://www.bbc.co.uk/learningenglish/english/features/6-minute-english',
+    updatedAt: SEED_TS,
+  },
+
+  // Stage 2
+  {
+    id: 'audio-brains-on',
+    name: 'Brains On!（NPR 趣味科普播客）',
+    stage: 2,
+    type: 'podcast',
+    topics: ['space', 'science', 'ocean', 'engineering', 'disaster', 'ancient'],
+    pairedSeries: ['Magic School Bus Chapter Books', 'DK findout!', 'Fact Tracker'],
+    description: '每期围绕一个超好玩的问题请科学家解答（如黑洞、恐龙、大脑、天气），自带文字稿，完美匹配 Stage 2 窄听。',
+    url: 'https://www.brainson.org/',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-isurvived-audiobook',
+    name: 'I Survived 原版有声书',
+    stage: 2,
+    type: 'audiobook',
+    topics: ['disaster', 'ocean', 'ancient'],
+    pairedSeries: ['I Survived'],
+    description: '“昨晚读一章、次日通勤听一章”黄金闭环！读过再听几乎 100% 可理解，听读复现效率拉满。',
+    url: 'https://www.audible.com/series/I-Survived-Audiobooks/B00926S6D4',
+    updatedAt: SEED_TS,
+  },
+
+  // Stage 3
+  {
+    id: 'audio-kurzgesagt',
+    name: 'Kurzgesagt – In a Nutshell',
+    stage: 3,
+    type: 'video',
+    topics: ['space', 'science', 'engineering'],
+    pairedSeries: ['DK Eyewitness', '硬核成人科普与科幻'],
+    description: '顶级扁平插画硬核科普动画，吐字清晰、逻辑极美，涵盖宇宙、黑洞、免疫系统与未来工程。',
+    url: 'https://www.youtube.com/@kurzgesagt',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-veritasium',
+    name: 'Veritasium（真理元素）',
+    stage: 3,
+    type: 'video',
+    topics: ['science', 'engineering', 'space'],
+    pairedSeries: ['Who Was', '硬核成人科普与科幻'],
+    description: '硬核物理、数学与工程思维深度科普，适合突破 850L+ 后向成年人母语科普自由冲刺。',
+    url: 'https://www.youtube.com/@veritasium',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-ted-ed',
+    name: 'TED-Ed',
+    stage: 3,
+    type: 'video',
+    topics: ['ancient', 'science', 'space', 'ocean', 'engineering'],
+    pairedSeries: ['DK Readers L3–L4 & NG L3 高阶', 'DK Eyewitness', 'Who Was'],
+    description: '5 分钟精炼科普与人文动画课，覆盖古文明、物理谜题、海洋深渊，短小精悍适合碎片时间输入。',
+    url: 'https://www.youtube.com/@TEDEd',
+    updatedAt: SEED_TS,
+  },
+  {
+    id: 'audio-sysk',
+    name: 'Stuff You Should Know',
+    stage: 3,
+    type: 'podcast',
+    topics: ['science', 'ancient', 'disaster', 'engineering', 'ocean'],
+    description: '全球最受欢迎的闲聊式科普长播客，双人自然对话节奏，帮你实现真正的“通勤裸听自由”。',
+    url: 'https://stuffyoushouldknow.com/',
+    updatedAt: SEED_TS,
+  },
+];

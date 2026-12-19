@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('lexiscope:color-scheme');
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (saved === 'light' || saved === 'dark') {
+            meta.content = saved;
+            document.documentElement.dataset.theme = saved;
+          } else {
+            meta.content = 'light dark';
+            delete document.documentElement.dataset.theme;
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>LexiScope 科读镜 · 英文科普可理解输入看板</title>
+    <meta name="description" content="本地优先、零焦虑的英文科普可理解输入（i+1）听读决策与复利记录看板" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="LexiScope" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

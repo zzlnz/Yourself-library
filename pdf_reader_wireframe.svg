@@ -1,0 +1,246 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780">
+  <defs>
+    <filter id="page-shadow" x="-12%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.09"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#000000" flood-opacity="0.05"/>
+    </filter>
+    <filter id="chrome-shadow" x="-15%" y="-20%" width="130%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.12"/>
+    </filter>
+    <linearGradient id="gutter-left" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="gutter-right" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Noto Sans CJK SC', 'PingFang SC', 'Segoe UI', sans-serif; }
+      .title { font-size: 20px; font-weight: 700; fill: #1C1C1E; }
+      .subtitle { font-size: 13px; fill: #636366; }
+      .panel-tag { font-size: 12px; font-weight: 600; fill: #007AFF; }
+      .panel-title { font-size: 15px; font-weight: 600; fill: #1C1C1E; }
+      .panel-desc { font-size: 11.5px; fill: #636366; }
+      .ui-text { font-size: 11px; fill: #1C1C1E; }
+      .ui-muted { font-size: 10.5px; fill: #8E8E93; }
+      .ui-accent { font-size: 10.5px; font-weight: 600; fill: #007AFF; }
+      .zone-label { font-size: 10px; fill: #6E6E73; }
+      .anno { font-size: 11px; fill: #3A3A3C; }
+      .anno-sub { font-size: 10px; fill: #8E8E93; }
+      .code-tok { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 10.5px; fill: #1C1C1E; }
+      .leader { fill: none; stroke: #8E8E93; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+      .badge-no { font-size: 10.5px; font-weight: 600; fill: #B42318; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="780" fill="#FFFFFF"/>
+
+  <text class="title" x="40" y="42">PDF 阅读页架构线框图 · Apple Books 风格（Agent 实现参考）</text>
+  <text class="subtitle" x="40" y="64">固定中性舞台 (#F2F2F7) 承托原版 PDF 纸页 · 严格不含背景换色与查词功能 · 对齐 pdf_reader_design_spec.md</text>
+
+  <rect x="888" y="26" width="272" height="36" rx="18" fill="#FEF3F2" stroke="#FECDCA" stroke-width="1"/>
+  <text class="badge-no" x="1024" y="48" text-anchor="middle">非目标：无主题换色 · 无查词 · 无划词菜单</text>
+
+  <line x1="40" y1="82" x2="1160" y2="82" stroke="#E5E5EA" stroke-width="1"/>
+
+  <text class="panel-tag" x="40" y="114">STATE A</text>
+  <text class="panel-title" x="100" y="114">默认沉浸阅读态（Immersive Default）</text>
+  <text class="panel-desc" x="40" y="132">默认打开无常驻工具栏与侧边栏，仅保留 PDF 原版纸页与静默页码</text>
+
+  <rect x="40" y="148" width="352" height="440" rx="16" fill="#F2F2F7" stroke="#D1D1D6" stroke-width="1.2"/>
+
+  <rect x="48" y="156" width="66" height="404" rx="8" fill="#007AFF" fill-opacity="0.04" stroke="#007AFF" stroke-opacity="0.28" stroke-dasharray="4 4"/>
+  <rect x="318" y="156" width="66" height="404" rx="8" fill="#007AFF" fill-opacity="0.04" stroke="#007AFF" stroke-opacity="0.28" stroke-dasharray="4 4"/>
+  <rect x="118" y="156" width="196" height="404" rx="8" fill="none" stroke="#8E8E93" stroke-opacity="0.28" stroke-dasharray="3 4"/>
+
+  <g filter="url(#page-shadow)">
+    <rect x="86" y="176" width="260" height="368" rx="3" fill="#FFFFFF"/>
+  </g>
+  <rect x="108" y="200" width="128" height="10" rx="2" fill="#2C2C2E"/>
+  <rect x="108" y="220" width="216" height="114" rx="4" fill="#E8EEF5"/>
+  <path d="M128 318 L174 260 L214 300 L246 270 L300 318 Z" fill="#B6C6DC"/>
+  <circle cx="246" cy="246" r="11" fill="#CED9E8"/>
+  <text class="ui-muted" x="216" y="328" text-anchor="middle">原版彩色插图 / 摄影图（严禁滤镜反转）</text>
+
+  <rect x="108" y="352" width="216" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="366" width="204" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="380" width="212" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="394" width="180" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="420" width="216" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="434" width="198" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="448" width="210" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="108" y="462" width="146" height="6" rx="3" fill="#D1D1D6"/>
+
+  <text class="zone-label" x="78" y="556" text-anchor="middle">20% 上页</text>
+  <text class="zone-label" x="216" y="556" text-anchor="middle">60% 唤出/收起控件</text>
+  <text class="zone-label" x="352" y="556" text-anchor="middle">20% 下页</text>
+
+  <text class="ui-muted" x="216" y="576" text-anchor="middle">18 / 124</text>
+
+  <text class="anno" x="40" y="610">• 纸页四周留白 24–40px（桌面端）</text>
+  <text class="anno" x="40" y="628">• 拖拽 / 选中文本时禁用单击翻页热区</text>
+
+
+  <text class="panel-tag" x="424" y="114">STATE B</text>
+  <text class="panel-title" x="484" y="114">唤出控件态（Controls Revealed）</text>
+  <text class="panel-desc" x="424" y="132">轻点中央 60% 区域唤出悬浮顶栏、进度条与右下角胶囊菜单</text>
+
+  <rect x="424" y="148" width="352" height="440" rx="16" fill="#F2F2F7" stroke="#D1D1D6" stroke-width="1.2"/>
+
+  <g filter="url(#page-shadow)">
+    <rect x="470" y="176" width="260" height="368" rx="3" fill="#FFFFFF"/>
+  </g>
+  <rect x="492" y="218" width="120" height="9" rx="2" fill="#2C2C2E"/>
+  <rect x="492" y="236" width="216" height="90" rx="4" fill="#E8EEF5"/>
+  <path d="M518 314 L560 264 L598 298 L628 274 L676 314 Z" fill="#B6C6DC"/>
+  <circle cx="628" cy="256" r="9" fill="#CED9E8"/>
+  <rect x="492" y="342" width="216" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="492" y="356" width="196" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="492" y="370" width="208" height="6" rx="3" fill="#D1D1D6"/>
+  <rect x="492" y="384" width="160" height="6" rx="3" fill="#D1D1D6"/>
+
+  <g filter="url(#chrome-shadow)">
+    <rect x="438" y="160" width="324" height="42" rx="21" fill="#FFFFFF" fill-opacity="0.92" stroke="#000000" stroke-opacity="0.08"/>
+  </g>
+  <path d="M460 175 L454 181 L460 187" fill="none" stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text class="ui-text" x="600" y="178" text-anchor="middle" font-weight="600">DK Eyewitness: Planets</text>
+  <text class="ui-muted" x="600" y="192" text-anchor="middle">Chapter 2 · Gas Giants</text>
+  <circle cx="716" cy="180" r="5" fill="none" stroke="#1C1C1E" stroke-width="1.5"/>
+  <line x1="720" y1="184" x2="724" y2="188" stroke="#1C1C1E" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M740 174 H750 V188 L745 184 L740 188 Z" fill="none" stroke="#1C1C1E" stroke-width="1.4" stroke-linejoin="round"/>
+
+  <g filter="url(#chrome-shadow)">
+    <rect x="490" y="458" width="60" height="80" rx="8" fill="#FFFFFF" stroke="#000000" stroke-opacity="0.1"/>
+  </g>
+  <rect x="496" y="464" width="48" height="54" rx="3" fill="#F2F2F7"/>
+  <rect x="502" y="472" width="36" height="22" rx="2" fill="#CBD5E1"/>
+  <rect x="502" y="500" width="30" height="3" rx="1.5" fill="#94A3B8"/>
+  <rect x="502" y="507" width="36" height="3" rx="1.5" fill="#94A3B8"/>
+  <text class="ui-muted" x="520" y="531" text-anchor="middle">第 18 页</text>
+  <polygon points="514,538 526,538 520,545" fill="#FFFFFF"/>
+
+  <rect x="444" y="556" width="260" height="4" rx="2" fill="#D1D1D6"/>
+  <rect x="444" y="556" width="76" height="4" rx="2" fill="#007AFF"/>
+  <circle cx="520" cy="558" r="7" fill="#FFFFFF" stroke="#007AFF" stroke-width="2"/>
+  <text class="ui-muted" x="444" y="576">18 / 124</text>
+  <text class="ui-muted" x="704" y="576" text-anchor="end">剩余 106 页</text>
+
+  <g filter="url(#chrome-shadow)">
+    <rect x="576" y="346" width="186" height="190" rx="14" fill="#FFFFFF" fill-opacity="0.96" stroke="#000000" stroke-opacity="0.08"/>
+  </g>
+  <text class="ui-muted" x="590" y="366">视图模式</text>
+  <rect x="588" y="374" width="162" height="26" rx="7" fill="#F2F2F7"/>
+  <rect x="591" y="377" width="52" height="20" rx="5" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="0.8"/>
+  <text class="ui-accent" x="617" y="391" text-anchor="middle">单页</text>
+  <text class="ui-text" x="669" y="391" text-anchor="middle">双页</text>
+  <text class="ui-text" x="722" y="391" text-anchor="middle">滚动</text>
+
+  <line x1="588" y1="412" x2="750" y2="412" stroke="#E5E5EA" stroke-width="0.9"/>
+  <text class="ui-muted" x="590" y="428">缩放与适配</text>
+  <rect x="588" y="436" width="162" height="24" rx="6" fill="#F2F2F7"/>
+  <text class="ui-text" x="610" y="452" text-anchor="middle">−</text>
+  <text class="ui-text" x="669" y="452" text-anchor="middle" font-weight="600">100%</text>
+  <text class="ui-text" x="728" y="452" text-anchor="middle">+</text>
+
+  <text class="ui-text" x="590" y="480">自动裁切白边</text>
+  <rect x="716" y="468" width="32" height="18" rx="9" fill="#007AFF"/>
+  <circle cx="739" cy="477" r="7" fill="#FFFFFF"/>
+
+  <line x1="588" y1="494" x2="750" y2="494" stroke="#E5E5EA" stroke-width="0.9"/>
+  <text class="ui-text" x="590" y="512">打开目录 / 书签</text>
+  <text class="ui-muted" x="746" y="512" text-anchor="end">›</text>
+  <text class="ui-text" x="590" y="528">跳至指定页</text>
+  <text class="ui-muted" x="746" y="528" text-anchor="end">›</text>
+
+  <g filter="url(#chrome-shadow)">
+    <rect x="722" y="544" width="40" height="32" rx="16" fill="#FFFFFF" stroke="#000000" stroke-opacity="0.1"/>
+  </g>
+  <line x1="734" y1="556" x2="750" y2="556" stroke="#1C1C1E" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="734" y1="561" x2="746" y2="561" stroke="#1C1C1E" stroke-width="1.6" stroke-linecap="round"/>
+  <line x1="734" y1="566" x2="742" y2="566" stroke="#1C1C1E" stroke-width="1.6" stroke-linecap="round"/>
+
+  <text class="anno" x="424" y="610">• 悬浮顶栏：返回 · 书名 · 书内搜索 · 书签</text>
+  <text class="anno" x="424" y="628">• 胶囊菜单仅含视图/缩放/裁边/目录/跳页</text>
+
+
+  <text class="panel-tag" x="808" y="114">STATE C</text>
+  <text class="panel-title" x="868" y="114">横屏双页对开（Two-Page Spread）</text>
+  <text class="panel-desc" x="808" y="132">视口宽度 ≥ 1024px 可用；封面第 1 页独立居中，第 2 页起成对</text>
+
+  <rect x="808" y="148" width="352" height="256" rx="16" fill="#F2F2F7" stroke="#D1D1D6" stroke-width="1.2"/>
+
+  <g filter="url(#page-shadow)">
+    <rect x="832" y="182" width="152" height="196" rx="2" fill="#FFFFFF"/>
+    <rect x="984" y="182" width="152" height="196" rx="2" fill="#FFFFFF"/>
+  </g>
+  <rect x="964" y="182" width="20" height="196" fill="url(#gutter-left)"/>
+  <rect x="984" y="182" width="20" height="196" fill="url(#gutter-right)"/>
+  <line x1="984" y1="182" x2="984" y2="378" stroke="#000000" stroke-opacity="0.1" stroke-width="1"/>
+
+  <rect x="848" y="200" width="120" height="86" rx="4" fill="#E8EEF5"/>
+  <path d="M862 276 L892 232 L918 262 L938 242 L958 276 Z" fill="#B6C6DC"/>
+  <rect x="848" y="302" width="120" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="848" y="314" width="108" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="848" y="326" width="116" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="848" y="338" width="90" height="5" rx="2.5" fill="#D1D1D6"/>
+
+  <rect x="1002" y="200" width="90" height="8" rx="2" fill="#2C2C2E"/>
+  <rect x="1002" y="220" width="118" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="1002" y="232" width="112" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="1002" y="244" width="118" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="1002" y="256" width="96" height="5" rx="2.5" fill="#D1D1D6"/>
+  <rect x="1002" y="278" width="118" height="62" rx="4" fill="#E8EEF5"/>
+  <circle cx="1061" cy="309" r="18" fill="#CED9E8"/>
+
+  <text class="ui-muted" x="984" y="394" text-anchor="middle">18–19 / 124</text>
+
+  <text class="panel-tag" x="808" y="434">LAYOUT SPEC</text>
+  <text class="panel-title" x="896" y="434">层级与组件映射</text>
+  <rect x="808" y="448" width="352" height="140" rx="12" fill="#FAFAFC" stroke="#E5E5EA" stroke-width="1"/>
+  <text class="code-tok" x="826" y="472">z-50</text>
+  <text class="anno" x="872" y="472">TocDrawer / SearchBar / 缩略图预览</text>
+  <line x1="826" y1="484" x2="1142" y2="484" stroke="#EEEEF0"/>
+  <text class="code-tok" x="826" y="502">z-40</text>
+  <text class="anno" x="872" y="502">FloatingTopBar / BottomProgress / MenuPill</text>
+  <line x1="826" y1="514" x2="1142" y2="514" stroke="#EEEEF0"/>
+  <text class="code-tok" x="826" y="532">z-20</text>
+  <text class="anno" x="872" y="532">点击热区 (20% / 60% / 20%) + 静默页码</text>
+  <line x1="826" y1="544" x2="1142" y2="544" stroke="#EEEEF0"/>
+  <text class="code-tok" x="826" y="562">z-10</text>
+  <text class="anno" x="872" y="562">HiDPI PDF Canvas + 透明 Text Layer</text>
+  <text class="code-tok" x="826" y="579">z-0</text>
+  <text class="anno" x="872" y="579">固定中性灰舞台背景 (#F2F2F7)</text>
+
+  <text class="anno" x="808" y="610">• 预渲染窗口：current ± 2 页，超界释放 Canvas</text>
+  <text class="anno" x="808" y="628">• 缩放停手 120ms 后按 devicePixelRatio 重绘</text>
+
+  <line x1="40" y1="654" x2="1160" y2="654" stroke="#E5E5EA" stroke-width="1"/>
+  <text class="panel-title" x="40" y="680">设计 Tokens 速查</text>
+
+  <rect x="40" y="694" width="24" height="24" rx="6" fill="#F2F2F7" stroke="#D1D1D6"/>
+  <text class="ui-text" x="72" y="706" font-weight="600">舞台背景</text>
+  <text class="code-tok" x="72" y="720">#F2F2F7</text>
+
+  <rect x="180" y="694" width="24" height="24" rx="6" fill="#FFFFFF" stroke="#D1D1D6"/>
+  <text class="ui-text" x="212" y="706" font-weight="600">PDF 原版纸页</text>
+  <text class="code-tok" x="212" y="720">无滤镜 · 投影</text>
+
+  <rect x="360" y="694" width="24" height="24" rx="6" fill="#FFFFFF" stroke="#D1D1D6"/>
+  <text class="ui-text" x="392" y="706" font-weight="600">悬浮毛玻璃</text>
+  <text class="code-tok" x="392" y="720">rgba(255,255,255,.82)</text>
+
+  <rect x="592" y="694" width="24" height="24" rx="6" fill="#1C1C1E"/>
+  <text class="ui-text" x="624" y="706" font-weight="600">主文字/图标</text>
+  <text class="code-tok" x="624" y="720">#1C1C1E</text>
+
+  <rect x="760" y="694" width="24" height="24" rx="6" fill="#8E8E93"/>
+  <text class="ui-text" x="792" y="706" font-weight="600">静默页码</text>
+  <text class="code-tok" x="792" y="720">#8E8E93</text>
+
+  <rect x="920" y="694" width="24" height="24" rx="6" fill="#007AFF"/>
+  <text class="ui-text" x="952" y="706" font-weight="600">强调/进度色</text>
+  <text class="code-tok" x="952" y="720">#007AFF</text>
+
+  <text class="ui-muted" x="40" y="754">动画：200ms cubic-bezier(0.25, 0.46, 0.45, 0.94)  ·  持久化 Key：pdf_reader:{bookId}  ·  快捷键：← / → / Space / +/- / Cmd+F / Esc</text>
+</svg>

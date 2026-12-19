@@ -1,0 +1,1783 @@
+{
+  "version": 1,
+  "books": [
+    {
+      "bookId": "ng-pr-go-cub",
+      "seed": "new",
+      "title": "Go, Cub!",
+      "author": "Susan B. Neuman",
+      "wordCount": 49,
+      "topics": [
+        "science"
+      ],
+      "lexile": 160,
+      "lexilePrefix": null,
+      "lexileLabel": "160L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-go-cub.pdf",
+      "audio": {
+        "file": "audio/ng-pr-go-cub.mp3",
+        "durationSec": 98,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-jump-pup",
+      "seed": "new",
+      "title": "Jump, Pup!",
+      "author": "Susan B. Neuman",
+      "wordCount": 44,
+      "topics": [
+        "science"
+      ],
+      "lexile": 160,
+      "lexilePrefix": null,
+      "lexileLabel": "160L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-jump-pup.pdf",
+      "audio": {
+        "file": "audio/ng-pr-jump-pup.mp3",
+        "durationSec": 104,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-safari",
+      "seed": "new",
+      "title": "Safari",
+      "author": "Gail Tuchman",
+      "wordCount": 147,
+      "topics": [
+        "science"
+      ],
+      "lexile": 180,
+      "lexilePrefix": null,
+      "lexileLabel": "180L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-safari.pdf",
+      "audio": {
+        "file": "audio/ng-pr-safari.mp3",
+        "durationSec": 114,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-peek-otter",
+      "seed": "new",
+      "title": "Peek, Otter!",
+      "author": "Shira Evans",
+      "wordCount": 55,
+      "topics": [
+        "science",
+        "ocean"
+      ],
+      "lexile": 190,
+      "lexilePrefix": null,
+      "lexileLabel": "190L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-peek-otter.pdf",
+      "audio": {
+        "file": "audio/ng-pr-peek-otter.mp3",
+        "durationSec": 105,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-play-kitty",
+      "seed": "new",
+      "title": "Play, Kitty!",
+      "author": "Shira Evans",
+      "wordCount": 40,
+      "topics": [
+        "science"
+      ],
+      "lexile": 210,
+      "lexilePrefix": null,
+      "lexileLabel": "210L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-play-kitty.pdf",
+      "audio": {
+        "file": "audio/ng-pr-play-kitty.mp3",
+        "durationSec": 86,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-slither-snake",
+      "seed": "new",
+      "title": "Slither, Snake!",
+      "author": "Shelby Alinsky",
+      "wordCount": 78,
+      "topics": [
+        "science"
+      ],
+      "lexile": 240,
+      "lexilePrefix": null,
+      "lexileLabel": "240L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-slither-snake.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-pr-hoot-owl",
+      "seed": "new",
+      "title": "Hoot, Owl!",
+      "author": "Shelby Alinsky",
+      "wordCount": 81,
+      "topics": [
+        "science"
+      ],
+      "lexile": 260,
+      "lexilePrefix": null,
+      "lexileLabel": "260L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-hoot-owl.pdf",
+      "audio": {
+        "file": "audio/ng-pr-hoot-owl.mp3",
+        "durationSec": 133,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-trot-pony",
+      "seed": "new",
+      "title": "Trot, Pony!",
+      "author": "Shira Evans",
+      "wordCount": 76,
+      "topics": [
+        "science"
+      ],
+      "lexile": 260,
+      "lexilePrefix": null,
+      "lexileLabel": "260L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-trot-pony.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-pr-sleep-bear",
+      "seed": "new",
+      "title": "Sleep, Bear!",
+      "author": "Shelby Alinsky",
+      "wordCount": 98,
+      "topics": [
+        "science"
+      ],
+      "lexile": 270,
+      "lexilePrefix": null,
+      "lexileLabel": "270L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-sleep-bear.pdf",
+      "audio": {
+        "file": "audio/ng-pr-sleep-bear.mp3",
+        "durationSec": 150,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-dive-dolphin",
+      "seed": "new",
+      "title": "Dive, Dolphin!",
+      "author": "Shira Evans",
+      "wordCount": 88,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 280,
+      "lexilePrefix": null,
+      "lexileLabel": "280L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-dive-dolphin.pdf",
+      "audio": {
+        "file": "audio/ng-pr-dive-dolphin.mp3",
+        "durationSec": 190,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-flutter-butterfly",
+      "seed": "new",
+      "title": "Flutter, Butterfly!",
+      "author": "Shelby Alinsky",
+      "wordCount": 93,
+      "topics": [
+        "science"
+      ],
+      "lexile": 280,
+      "lexilePrefix": null,
+      "lexileLabel": "280L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-flutter-butterfly.pdf",
+      "audio": {
+        "file": "audio/ng-pr-flutter-butterfly.mp3",
+        "durationSec": 108,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-hang-on-monkey",
+      "seed": "new",
+      "title": "Hang On, Monkey!",
+      "author": "Susan B. Neuman",
+      "wordCount": 78,
+      "topics": [
+        "science"
+      ],
+      "lexile": 310,
+      "lexilePrefix": null,
+      "lexileLabel": "310L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-hang-on-monkey.pdf",
+      "audio": {
+        "file": "audio/ng-pr-hang-on-monkey.mp3",
+        "durationSec": 316,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-hop-bunny",
+      "seed": "new",
+      "title": "Hop, Bunny! Explore the Forest",
+      "author": "Susan B. Neuman",
+      "wordCount": 61,
+      "topics": [
+        "science"
+      ],
+      "lexile": 310,
+      "lexilePrefix": null,
+      "lexileLabel": "310L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-hop-bunny.pdf",
+      "audio": {
+        "file": "audio/ng-pr-hop-bunny.mp3",
+        "durationSec": 182,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-swing-sloth",
+      "seed": "new",
+      "title": "Swing, Sloth! Explore the Rain Forest",
+      "author": "Susan B. Neuman",
+      "wordCount": 85,
+      "topics": [
+        "science"
+      ],
+      "lexile": 310,
+      "lexilePrefix": null,
+      "lexileLabel": "310L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-swing-sloth.pdf",
+      "audio": {
+        "file": "audio/ng-pr-swing-sloth.mp3",
+        "durationSec": 217,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-pr-buzz-bee",
+      "seed": "new",
+      "title": "Buzz, Bee!",
+      "author": "Jennifer Szymanski",
+      "wordCount": 114,
+      "topics": [
+        "science"
+      ],
+      "lexile": 330,
+      "lexilePrefix": null,
+      "lexileLabel": "330L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-buzz-bee.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-pr-race-day",
+      "seed": "new",
+      "title": "Race Day",
+      "author": "Gail Tuchman",
+      "wordCount": 110,
+      "topics": [
+        "engineering",
+        "general"
+      ],
+      "lexile": 350,
+      "lexilePrefix": null,
+      "lexileLabel": "350L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-race-day.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-pr-swim-fish",
+      "seed": "new",
+      "title": "Swim, Fish! Explore the Coral Reef",
+      "author": "Susan B. Neuman",
+      "wordCount": 78,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 370,
+      "lexilePrefix": null,
+      "lexileLabel": "370L",
+      "level": "PRE",
+      "series": "NG Kids Pre-Reader",
+      "pdf": "books/ng-pr-swim-fish.pdf",
+      "audio": {
+        "file": "audio/ng-pr-swim-fish.mp3",
+        "durationSec": 231,
+        "level": "PRE"
+      }
+    },
+    {
+      "bookId": "ng-l1-lions",
+      "seed": "existing",
+      "title": "Lions",
+      "author": "Laura Marsh",
+      "wordCount": 628,
+      "topics": [
+        "science"
+      ],
+      "lexile": 410,
+      "lexilePrefix": null,
+      "lexileLabel": "410L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-lions.pdf",
+      "audio": {
+        "file": "audio/ng-l1-lions.mp3",
+        "durationSec": 573,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-ponies",
+      "seed": "existing",
+      "title": "Ponies",
+      "author": "Laura Marsh",
+      "wordCount": 458,
+      "topics": [
+        "science"
+      ],
+      "lexile": 440,
+      "lexilePrefix": null,
+      "lexileLabel": "440L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-ponies.pdf",
+      "audio": {
+        "file": "audio/ng-l1-ponies.mp3",
+        "durationSec": 452,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-meerkats",
+      "seed": "existing",
+      "title": "Meerkats",
+      "author": "Laura Marsh",
+      "wordCount": 556,
+      "topics": [
+        "science"
+      ],
+      "lexile": 450,
+      "lexilePrefix": null,
+      "lexileLabel": "450L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-meerkats.pdf",
+      "audio": {
+        "file": "audio/ng-l1-meerkats.mp3",
+        "durationSec": 459,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-weather",
+      "seed": "existing",
+      "title": "Weather",
+      "author": "Kristin Baird Rattini",
+      "wordCount": 582,
+      "topics": [
+        "science",
+        "disaster"
+      ],
+      "lexile": 450,
+      "lexilePrefix": null,
+      "lexileLabel": "450L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-weather.pdf",
+      "audio": {
+        "file": "audio/ng-l1-weather.mp3",
+        "durationSec": 492,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l2-lizards",
+      "seed": "new",
+      "title": "Lizards",
+      "author": "Laura Marsh",
+      "wordCount": 823,
+      "topics": [
+        "science"
+      ],
+      "lexile": 460,
+      "lexilePrefix": null,
+      "lexileLabel": "460L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-lizards.pdf",
+      "audio": {
+        "file": "audio/ng-l2-lizards.mp3",
+        "durationSec": 674,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l1-seed-to-plant",
+      "seed": "existing",
+      "title": "Seed to Plant",
+      "author": "Kristin Baird Rattini",
+      "wordCount": 611,
+      "topics": [
+        "science"
+      ],
+      "lexile": 470,
+      "lexilePrefix": null,
+      "lexileLabel": "470L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-seed-to-plant.pdf",
+      "audio": {
+        "file": "audio/ng-l1-seed-to-plant.mp3",
+        "durationSec": 593,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-halloween",
+      "seed": "existing",
+      "title": "Halloween",
+      "author": "Laura Marsh",
+      "wordCount": 616,
+      "topics": [
+        "general"
+      ],
+      "lexile": 480,
+      "lexilePrefix": null,
+      "lexileLabel": "480L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-halloween.pdf",
+      "audio": {
+        "file": "audio/ng-l1-halloween.mp3",
+        "durationSec": 476,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-owls",
+      "seed": "existing",
+      "title": "Owls",
+      "author": "Laura Marsh",
+      "wordCount": 723,
+      "topics": [
+        "science"
+      ],
+      "lexile": 480,
+      "lexilePrefix": null,
+      "lexileLabel": "480L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-owls.pdf",
+      "audio": {
+        "file": "audio/ng-l1-owls.mp3",
+        "durationSec": 623,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-predator",
+      "seed": "existing",
+      "title": "Predator Face-Off",
+      "author": "Melissa Stewart",
+      "wordCount": 970,
+      "topics": [
+        "science"
+      ],
+      "lexile": 480,
+      "lexilePrefix": null,
+      "lexileLabel": "480L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-predator.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l1-frogs",
+      "seed": "existing",
+      "title": "Frogs!",
+      "author": "Elizabeth Carney",
+      "wordCount": 689,
+      "topics": [
+        "science"
+      ],
+      "lexile": 480,
+      "lexilePrefix": null,
+      "lexileLabel": "480L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-frogs.pdf",
+      "audio": {
+        "file": "audio/ng-l1-frogs.mp3",
+        "durationSec": 486,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l2-snakes",
+      "seed": "existing",
+      "title": "Snakes!",
+      "author": "Melissa Stewart",
+      "wordCount": 1038,
+      "topics": [
+        "science"
+      ],
+      "lexile": 490,
+      "lexilePrefix": null,
+      "lexileLabel": "490L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-snakes.pdf",
+      "audio": {
+        "file": "audio/ng-l2-snakes.mp3",
+        "durationSec": 784,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l1-spiders",
+      "seed": "existing",
+      "title": "Spiders",
+      "author": "Laura Marsh",
+      "wordCount": 634,
+      "topics": [
+        "science"
+      ],
+      "lexile": 500,
+      "lexilePrefix": null,
+      "lexileLabel": "500L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-spiders.pdf",
+      "audio": {
+        "file": "audio/ng-l1-spiders.mp3",
+        "durationSec": 539,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-trucks",
+      "seed": "existing",
+      "title": "Trucks",
+      "author": "Wil Mara",
+      "wordCount": 439,
+      "topics": [
+        "engineering"
+      ],
+      "lexile": 500,
+      "lexilePrefix": null,
+      "lexileLabel": "AD500L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-trucks.pdf",
+      "audio": {
+        "file": "audio/ng-l1-trucks.mp3",
+        "durationSec": 303,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-dinosaurs",
+      "seed": "existing",
+      "title": "Dinosaurs",
+      "author": "Kathleen Weidner Zoehfeld",
+      "wordCount": 743,
+      "topics": [
+        "science",
+        "ancient"
+      ],
+      "lexile": 520,
+      "lexilePrefix": null,
+      "lexileLabel": "520L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-dinosaurs.pdf",
+      "audio": {
+        "file": "audio/ng-l1-dinosaurs.mp3",
+        "durationSec": 424,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-trains",
+      "seed": "existing",
+      "title": "Trains",
+      "author": "Amy Shields",
+      "wordCount": 783,
+      "topics": [
+        "engineering"
+      ],
+      "lexile": 520,
+      "lexilePrefix": null,
+      "lexileLabel": "520L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-trains.pdf",
+      "audio": {
+        "file": "audio/ng-l1-trains.mp3",
+        "durationSec": 436,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l2-manatees",
+      "seed": "new",
+      "title": "Manatees",
+      "author": "Laura Marsh",
+      "wordCount": 768,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 520,
+      "lexilePrefix": null,
+      "lexileLabel": "520L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-manatees.pdf",
+      "audio": {
+        "file": "audio/ng-l2-manatees.mp3",
+        "durationSec": 632,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-saving-animal-babies",
+      "seed": "new",
+      "title": "Saving Animal Babies",
+      "author": "Amy Shields",
+      "wordCount": 1136,
+      "topics": [
+        "science"
+      ],
+      "lexile": 520,
+      "lexilePrefix": null,
+      "lexileLabel": "520L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-saving-animal-babies.pdf",
+      "audio": {
+        "file": "audio/ng-l2-saving-animal-babies.mp3",
+        "durationSec": 826,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l1-amelia-earhart",
+      "seed": "new",
+      "title": "Amelia Earhart",
+      "author": "Caroline Crosson Gilpin",
+      "wordCount": 886,
+      "topics": [
+        "general",
+        "engineering"
+      ],
+      "lexile": 530,
+      "lexilePrefix": null,
+      "lexileLabel": "530L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-amelia-earhart.pdf",
+      "audio": {
+        "file": "audio/ng-l1-amelia-earhart.mp3",
+        "durationSec": 712,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-koalas",
+      "seed": "existing",
+      "title": "Koalas",
+      "author": "Laura Marsh",
+      "wordCount": 721,
+      "topics": [
+        "science"
+      ],
+      "lexile": 530,
+      "lexilePrefix": null,
+      "lexileLabel": "530L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-koalas.pdf",
+      "audio": {
+        "file": "audio/ng-l1-koalas.mp3",
+        "durationSec": 483,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-pope-francis",
+      "seed": "new",
+      "title": "Pope Francis",
+      "author": "Barbara Kramer",
+      "wordCount": 853,
+      "topics": [
+        "general"
+      ],
+      "lexile": 530,
+      "lexilePrefix": null,
+      "lexileLabel": "530L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-pope-francis.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l1-giraffes",
+      "seed": "existing",
+      "title": "Giraffes",
+      "author": "Laura Marsh",
+      "wordCount": 543,
+      "topics": [
+        "science"
+      ],
+      "lexile": 540,
+      "lexilePrefix": null,
+      "lexileLabel": "540L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-giraffes.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l1-planes",
+      "seed": "existing",
+      "title": "Planes",
+      "author": "Amy Shields",
+      "wordCount": 651,
+      "topics": [
+        "engineering"
+      ],
+      "lexile": 540,
+      "lexilePrefix": null,
+      "lexileLabel": "540L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-planes.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l1-sea-otters",
+      "seed": "existing",
+      "title": "Sea Otters",
+      "author": "Laura Marsh",
+      "wordCount": 740,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 540,
+      "lexilePrefix": null,
+      "lexileLabel": "540L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-sea-otters.pdf",
+      "audio": {
+        "file": "audio/ng-l1-sea-otters.mp3",
+        "durationSec": 557,
+        "level": "L1"
+      }
+    },
+    {
+      "bookId": "ng-l1-turtles",
+      "seed": "existing",
+      "title": "Turtles",
+      "author": "Laura Marsh",
+      "wordCount": 748,
+      "topics": [
+        "science",
+        "ocean"
+      ],
+      "lexile": 540,
+      "lexilePrefix": null,
+      "lexileLabel": "540L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-turtles.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-tigers",
+      "seed": "new",
+      "title": "Tigers",
+      "author": "Laura Marsh",
+      "wordCount": 815,
+      "topics": [
+        "science"
+      ],
+      "lexile": 550,
+      "lexilePrefix": null,
+      "lexileLabel": "550L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-tigers.pdf",
+      "audio": {
+        "file": "audio/ng-l2-tigers.mp3",
+        "durationSec": 693,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l1-george-washington-carver",
+      "seed": "new",
+      "title": "George Washington Carver",
+      "author": "Kitson Jazynka",
+      "wordCount": 994,
+      "topics": [
+        "general",
+        "science"
+      ],
+      "lexile": 570,
+      "lexilePrefix": null,
+      "lexileLabel": "570L",
+      "level": "L1",
+      "series": "NG Kids Level 1",
+      "pdf": "books/ng-l1-george-washington-carver.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-alligators-and-crocodiles",
+      "seed": "new",
+      "title": "Alligators and Crocodiles",
+      "author": "Laura Marsh",
+      "wordCount": 850,
+      "topics": [
+        "science"
+      ],
+      "lexile": 570,
+      "lexilePrefix": null,
+      "lexileLabel": "570L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-alligators-and-crocodiles.pdf",
+      "audio": {
+        "file": "audio/ng-l2-alligators-and-crocodiles.mp3",
+        "durationSec": 791,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-deadly-predators",
+      "seed": "new",
+      "title": "Deadly Predators",
+      "author": "Melissa Stewart",
+      "wordCount": 1045,
+      "topics": [
+        "science"
+      ],
+      "lexile": 570,
+      "lexilePrefix": null,
+      "lexileLabel": "570L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-deadly-predators.pdf",
+      "audio": {
+        "file": "audio/ng-l2-deadly-predators.mp3",
+        "durationSec": 816,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-wolves",
+      "seed": "new",
+      "title": "Wolves",
+      "author": "Laura Marsh",
+      "wordCount": 864,
+      "topics": [
+        "science"
+      ],
+      "lexile": 570,
+      "lexilePrefix": null,
+      "lexileLabel": "570L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-wolves.pdf",
+      "audio": {
+        "file": "audio/ng-l2-wolves.mp3",
+        "durationSec": 742,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-bees",
+      "seed": "new",
+      "title": "Bees",
+      "author": "Laura Marsh",
+      "wordCount": 1016,
+      "topics": [
+        "science"
+      ],
+      "lexile": 580,
+      "lexilePrefix": null,
+      "lexileLabel": "580L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-bees.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-cheetahs",
+      "seed": "existing",
+      "title": "Cheetahs",
+      "author": "Laura Marsh",
+      "wordCount": 963,
+      "topics": [
+        "science"
+      ],
+      "lexile": 580,
+      "lexilePrefix": null,
+      "lexileLabel": "580L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-cheetahs.pdf",
+      "audio": {
+        "file": "audio/ng-l2-cheetahs.mp3",
+        "durationSec": 598,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-penguins",
+      "seed": "existing",
+      "title": "Penguins!",
+      "author": "Anne Schreiber",
+      "wordCount": 923,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 580,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC580L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-penguins.pdf",
+      "audio": {
+        "file": "audio/ng-l2-penguins.mp3",
+        "durationSec": 770,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-rocks",
+      "seed": "existing",
+      "title": "Rocks and Minerals",
+      "author": "Kathleen Weidner Zoehfeld",
+      "wordCount": 782,
+      "topics": [
+        "science"
+      ],
+      "lexile": 580,
+      "lexilePrefix": null,
+      "lexileLabel": "580L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-rocks.pdf",
+      "audio": {
+        "file": "audio/ng-l2-rocks.mp3",
+        "durationSec": 780,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-george-washington",
+      "seed": "new",
+      "title": "George Washington",
+      "author": "Caroline Crosson Gilpin",
+      "wordCount": 1143,
+      "topics": [
+        "general"
+      ],
+      "lexile": 590,
+      "lexilePrefix": null,
+      "lexileLabel": "590L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-george-washington.pdf",
+      "audio": {
+        "file": "audio/ng-l2-george-washington.mp3",
+        "durationSec": 586,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-coral-reefs",
+      "seed": "new",
+      "title": "Coral Reefs",
+      "author": "Kristin Baird Rattini",
+      "wordCount": 873,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 600,
+      "lexilePrefix": null,
+      "lexileLabel": "600L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-coral-reefs.pdf",
+      "audio": {
+        "file": "audio/ng-l2-coral-reefs.mp3",
+        "durationSec": 804,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-dolphins",
+      "seed": "existing",
+      "title": "Dolphins",
+      "author": "Melissa Stewart",
+      "wordCount": 1095,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 600,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC600L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-dolphins.pdf",
+      "audio": {
+        "file": "audio/ng-l2-dolphins.mp3",
+        "durationSec": 622,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-pandas",
+      "seed": "new",
+      "title": "Pandas",
+      "author": "Anne Schreiber",
+      "wordCount": 974,
+      "topics": [
+        "science"
+      ],
+      "lexile": 600,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC600L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-pandas.pdf",
+      "audio": {
+        "file": "audio/ng-l2-pandas.mp3",
+        "durationSec": 600,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-planets",
+      "seed": "existing",
+      "title": "Planets",
+      "author": "Elizabeth Carney",
+      "wordCount": 921,
+      "topics": [
+        "space",
+        "science"
+      ],
+      "lexile": 600,
+      "lexilePrefix": null,
+      "lexileLabel": "600L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-planets.pdf",
+      "audio": {
+        "file": "audio/ng-l2-planets.mp3",
+        "durationSec": 715,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-sea-turtles",
+      "seed": "existing",
+      "title": "Sea Turtles",
+      "author": "Laura Marsh",
+      "wordCount": 860,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 620,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC620L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-sea-turtles.pdf",
+      "audio": {
+        "file": "audio/ng-l2-sea-turtles.mp3",
+        "durationSec": 759,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-weird-sea-creatures",
+      "seed": "new",
+      "title": "Weird Sea Creatures",
+      "author": "Laura Marsh",
+      "wordCount": 864,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 630,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC630L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-weird-sea-creatures.pdf",
+      "audio": {
+        "file": "audio/ng-l2-weird-sea-creatures.mp3",
+        "durationSec": 856,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l3-great-migrations-butterflies",
+      "seed": "new",
+      "title": "Great Migrations: Butterflies",
+      "author": "Laura Marsh",
+      "wordCount": 1535,
+      "topics": [
+        "science"
+      ],
+      "lexile": 630,
+      "lexilePrefix": null,
+      "lexileLabel": "630L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-great-migrations-butterflies.pdf",
+      "audio": {
+        "file": "audio/ng-l3-great-migrations-butterflies.mp3",
+        "durationSec": 1086,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-martin-luther-king",
+      "seed": "new",
+      "title": "Martin Luther King, Jr.",
+      "author": "Kitson Jazynka",
+      "wordCount": 2034,
+      "topics": [
+        "general"
+      ],
+      "lexile": 630,
+      "lexilePrefix": null,
+      "lexileLabel": "630L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-martin-luther-king.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-bell",
+      "seed": "existing",
+      "title": "Alexander Graham Bell",
+      "author": "Barbara Kramer",
+      "wordCount": 1274,
+      "topics": [
+        "general",
+        "engineering"
+      ],
+      "lexile": 640,
+      "lexilePrefix": null,
+      "lexileLabel": "640L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-bell.pdf",
+      "audio": {
+        "file": "audio/ng-l2-bell.mp3",
+        "durationSec": 1087,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-mummies",
+      "seed": "existing",
+      "title": "Mummies",
+      "author": "Elizabeth Carney",
+      "wordCount": 995,
+      "topics": [
+        "ancient"
+      ],
+      "lexile": 640,
+      "lexilePrefix": null,
+      "lexileLabel": "640L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-mummies.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-edison",
+      "seed": "existing",
+      "title": "Thomas Edison",
+      "author": "Barbara Kramer",
+      "wordCount": 1350,
+      "topics": [
+        "general",
+        "engineering"
+      ],
+      "lexile": 650,
+      "lexilePrefix": null,
+      "lexileLabel": "650L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-edison.pdf",
+      "audio": {
+        "file": "audio/ng-l2-edison.mp3",
+        "durationSec": 1110,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l2-abraham-lincoln",
+      "seed": "new",
+      "title": "Abraham Lincoln",
+      "author": "Caroline Crosson Gilpin",
+      "wordCount": 1169,
+      "topics": [
+        "general"
+      ],
+      "lexile": 660,
+      "lexilePrefix": null,
+      "lexileLabel": "660L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-abraham-lincoln.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-prehistoric-mammals",
+      "seed": "new",
+      "title": "Prehistoric Mammals",
+      "author": "Kathleen Weidner Zoehfeld",
+      "wordCount": 779,
+      "topics": [
+        "science",
+        "ancient"
+      ],
+      "lexile": 660,
+      "lexilePrefix": null,
+      "lexileLabel": "660L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-prehistoric-mammals.pdf",
+      "audio": {
+        "file": "audio/ng-l2-prehistoric-mammals.mp3",
+        "durationSec": 791,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l3-albert-einstein",
+      "seed": "new",
+      "title": "Albert Einstein",
+      "author": "Libby Romero",
+      "wordCount": 2613,
+      "topics": [
+        "general",
+        "science"
+      ],
+      "lexile": 660,
+      "lexilePrefix": null,
+      "lexileLabel": "660L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-albert-einstein.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l3-cleopatra",
+      "seed": "new",
+      "title": "Cleopatra",
+      "author": "Barbara Kramer",
+      "wordCount": 2545,
+      "topics": [
+        "ancient",
+        "general"
+      ],
+      "lexile": 660,
+      "lexilePrefix": null,
+      "lexileLabel": "660L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-cleopatra.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l2-barack-obama",
+      "seed": "new",
+      "title": "Barack Obama",
+      "author": "Caroline Crosson Gilpin",
+      "wordCount": 1044,
+      "topics": [
+        "general"
+      ],
+      "lexile": 680,
+      "lexilePrefix": null,
+      "lexileLabel": "680L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l2-barack-obama.pdf",
+      "audio": {
+        "file": "audio/ng-l2-barack-obama.mp3",
+        "durationSec": 887,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l3-nelson-mandela",
+      "seed": "new",
+      "title": "Nelson Mandela",
+      "author": "Barbara Kramer",
+      "wordCount": 2460,
+      "topics": [
+        "general"
+      ],
+      "lexile": 680,
+      "lexilePrefix": null,
+      "lexileLabel": "680L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-nelson-mandela.pdf",
+      "audio": {
+        "file": "audio/ng-l3-nelson-mandela.mp3",
+        "durationSec": 1627,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-volcanoes",
+      "seed": "existing",
+      "title": "Volcanoes!",
+      "author": "Anne Schreiber",
+      "wordCount": 1455,
+      "topics": [
+        "disaster",
+        "science"
+      ],
+      "lexile": 710,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC710L",
+      "level": "L2",
+      "series": "NG Kids Level 2",
+      "pdf": "books/ng-l3-volcanoes.pdf",
+      "audio": {
+        "file": "audio/ng-l3-volcanoes.mp3",
+        "durationSec": 944,
+        "level": "L2"
+      }
+    },
+    {
+      "bookId": "ng-l3-bears",
+      "seed": "new",
+      "title": "Bears",
+      "author": "Elizabeth Carney",
+      "wordCount": 2456,
+      "topics": [
+        "science"
+      ],
+      "lexile": 740,
+      "lexilePrefix": null,
+      "lexileLabel": "740L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-bears.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l3-water",
+      "seed": "new",
+      "title": "Water",
+      "author": "Melissa Stewart",
+      "wordCount": 2067,
+      "topics": [
+        "science"
+      ],
+      "lexile": 740,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC740L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-water.pdf",
+      "audio": {
+        "file": "audio/ng-l3-water.mp3",
+        "durationSec": 1494,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-ibn-al-haytham",
+      "seed": "new",
+      "title": "Ibn al-Haytham: The Man Who Discovered How We See",
+      "author": "Libby Romero",
+      "wordCount": 2419,
+      "topics": [
+        "general",
+        "science"
+      ],
+      "lexile": 750,
+      "lexilePrefix": null,
+      "lexileLabel": "750L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-ibn-al-haytham.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l3-sonia-sotomayor",
+      "seed": "new",
+      "title": "Sonia Sotomayor",
+      "author": "Barbara Kramer",
+      "wordCount": 2618,
+      "topics": [
+        "general"
+      ],
+      "lexile": 750,
+      "lexilePrefix": null,
+      "lexileLabel": "750L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-sonia-sotomayor.pdf",
+      "audio": null
+    },
+    {
+      "bookId": "ng-l3-anne-frank",
+      "seed": "new",
+      "title": "Anne Frank",
+      "author": "Alexandra Zapruder",
+      "wordCount": 2815,
+      "topics": [
+        "general"
+      ],
+      "lexile": 760,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC760L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-anne-frank.pdf",
+      "audio": {
+        "file": "audio/ng-l3-anne-frank.mp3",
+        "durationSec": 1702,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-great-migrations-elephants",
+      "seed": "new",
+      "title": "Great Migrations: Elephants",
+      "author": "Laura Marsh",
+      "wordCount": 1596,
+      "topics": [
+        "science"
+      ],
+      "lexile": 770,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC770L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-great-migrations-elephants.pdf",
+      "audio": {
+        "file": "audio/ng-l3-great-migrations-elephants.mp3",
+        "durationSec": 1583,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-great-migrations-whales",
+      "seed": "new",
+      "title": "Great Migrations: Whales",
+      "author": "Laura Marsh",
+      "wordCount": 1764,
+      "topics": [
+        "ocean",
+        "science"
+      ],
+      "lexile": 790,
+      "lexilePrefix": null,
+      "lexileLabel": "790L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-great-migrations-whales.pdf",
+      "audio": {
+        "file": "audio/ng-l3-great-migrations-whales.mp3",
+        "durationSec": 1027,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-great-migrations-amazing-animal-journeys",
+      "seed": "new",
+      "title": "Great Migrations: Amazing Animal Journeys",
+      "author": "Laura Marsh",
+      "wordCount": 1947,
+      "topics": [
+        "science",
+        "ocean"
+      ],
+      "lexile": 810,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC810L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-great-migrations-amazing-animal-journeys.pdf",
+      "audio": {
+        "file": "audio/ng-l3-great-migrations-amazing-animal-journeys.mp3",
+        "durationSec": 1138,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-mars",
+      "seed": "new",
+      "title": "Mars",
+      "author": "Elizabeth Carney",
+      "wordCount": 2175,
+      "topics": [
+        "space",
+        "science"
+      ],
+      "lexile": 840,
+      "lexilePrefix": null,
+      "lexileLabel": "840L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-mars.pdf",
+      "audio": {
+        "file": "audio/ng-l3-mars.mp3",
+        "durationSec": 1684,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-robots",
+      "seed": "existing",
+      "title": "Robots",
+      "author": "Melissa Stewart",
+      "wordCount": 2330,
+      "topics": [
+        "engineering",
+        "science"
+      ],
+      "lexile": 840,
+      "lexilePrefix": null,
+      "lexileLabel": "840L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-robots.pdf",
+      "audio": {
+        "file": "audio/ng-l3-robots.mp3",
+        "durationSec": 691,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-sacagawea",
+      "seed": "new",
+      "title": "Sacagawea",
+      "author": "Kitson Jazynka",
+      "wordCount": 1796,
+      "topics": [
+        "general"
+      ],
+      "lexile": 850,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC850L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-sacagawea.pdf",
+      "audio": {
+        "file": "audio/ng-l3-sacagawea.mp3",
+        "durationSec": 1294,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-meteors",
+      "seed": "new",
+      "title": "Meteors",
+      "author": "Melissa Stewart",
+      "wordCount": 2341,
+      "topics": [
+        "space",
+        "science"
+      ],
+      "lexile": 880,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC880L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-meteors.pdf",
+      "audio": {
+        "file": "audio/ng-l3-meteors.mp3",
+        "durationSec": 1498,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-titanic",
+      "seed": "new",
+      "title": "Titanic",
+      "author": "Melissa Stewart",
+      "wordCount": 2868,
+      "topics": [
+        "general",
+        "engineering"
+      ],
+      "lexile": 900,
+      "lexilePrefix": null,
+      "lexileLabel": "900L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-titanic.pdf",
+      "audio": {
+        "file": "audio/ng-l3-titanic.mp3",
+        "durationSec": 1683,
+        "level": "L3"
+      }
+    },
+    {
+      "bookId": "ng-l3-deadliest-animals",
+      "seed": "new",
+      "title": "Deadliest Animals",
+      "author": "Melissa Stewart",
+      "wordCount": 1995,
+      "topics": [
+        "science"
+      ],
+      "lexile": 940,
+      "lexilePrefix": "NC",
+      "lexileLabel": "NC940L",
+      "level": "L3",
+      "series": "DK Readers L3–L4 & NG L3 高阶",
+      "pdf": "books/ng-l3-deadliest-animals.pdf",
+      "audio": {
+        "file": "audio/ng-l3-deadliest-animals.mp3",
+        "durationSec": 1175,
+        "level": "L3"
+      }
+    }
+  ],
+  "extraAudio": [
+    {
+      "id": "extra-bats",
+      "title": "Bats",
+      "level": "L2",
+      "file": "audio/_extras/extra-bats.mp3",
+      "durationSec": 687
+    },
+    {
+      "id": "extra-monkeys",
+      "title": "Monkeys",
+      "level": "L2",
+      "file": "audio/_extras/extra-monkeys.mp3",
+      "durationSec": 722
+    },
+    {
+      "id": "extra-ugly-animals",
+      "title": "Ugly Animals",
+      "level": "L2",
+      "file": "audio/_extras/extra-ugly-animals.mp3",
+      "durationSec": 866
+    },
+    {
+      "id": "extra-cats-vs-dogs",
+      "title": "Cats vs Dogs",
+      "level": "L3",
+      "file": "audio/_extras/extra-cats-vs-dogs.mp3",
+      "durationSec": 1306
+    },
+    {
+      "id": "extra-wildfires",
+      "title": "Wildfires",
+      "level": "L3",
+      "file": "audio/_extras/extra-wildfires.mp3",
+      "durationSec": 1558
+    }
+  ],
+  "seedOnlyAudio": [
+    {
+      "id": "ng-l1-polar-bears",
+      "title": "Polar Bears",
+      "level": "L1",
+      "file": "audio/ng-l1-polar-bears.mp3",
+      "durationSec": 474
+    },
+    {
+      "id": "ng-l1-butterfly",
+      "title": "Caterpillar to Butterfly",
+      "level": "L1",
+      "file": "audio/ng-l1-butterfly.mp3",
+      "durationSec": 541
+    },
+    {
+      "id": "ng-l1-red-pandas",
+      "title": "Red Pandas",
+      "level": "L1",
+      "file": "audio/ng-l1-red-pandas.mp3",
+      "durationSec": 411
+    },
+    {
+      "id": "ng-l1-ants",
+      "title": "Ants",
+      "level": "L1",
+      "file": "audio/ng-l1-ants.mp3",
+      "durationSec": 541
+    },
+    {
+      "id": "ng-l1-storms",
+      "title": "Storms",
+      "level": "L1",
+      "file": "audio/ng-l1-storms.mp3",
+      "durationSec": 479
+    },
+    {
+      "id": "ng-l2-sharks",
+      "title": "Sharks!",
+      "level": "L2",
+      "file": "audio/ng-l2-sharks.mp3",
+      "durationSec": 678
+    }
+  ]
+}

@@ -679,115 +679,51 @@ export function LibraryView({
   };
 
   return (
-    <div ref={containerRef} tabIndex={-1} className="max-w-7xl mx-auto space-y-5 pb-12 outline-none">
+    <div ref={containerRef} tabIndex={-1} className="space-y-3.5 sm:space-y-4 pb-12 outline-none">
       <p role="status" className="visually-hidden">
         {statusAnnouncement}
       </p>
 
-      {/* 顶栏：零删除按钮 · 低调书库管理图标 + 唯一主按钮「+ 添加书本」 */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <p className="editorial-eyebrow">
-            FREE READING LIBRARY · {state.books.length} VOLUMES
-          </p>
-          <h1 className="page-title">
-            自由书库
-            <span className="ml-2.5 text-sm font-mono-num font-medium" style={{ color: 'var(--text-tertiary)' }}>
-              当前能力 {ability.abilityLexile}L
-            </span>
-          </h1>
+      {/* 顶栏：紧凑 1 行 · 零删除按钮 · 移动端圆形图标钮 */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2.5 min-w-0">
+          <h1 className="page-title shrink-0">自由书库</h1>
+          <span
+            className="text-xs sm:text-sm font-mono-num font-medium truncate"
+            style={{ color: 'var(--text-tertiary)' }}
+          >
+            {state.books.length} 本 · {ability.abilityLexile}L
+          </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenManager}
             aria-label="打开书库管理"
             title="书库管理：云端文件 / 批量整理 / 仓库重装 / 回收站"
-            className="h-9 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 editorial-subtle cursor-pointer hover:opacity-85"
+            className="w-9 h-9 sm:w-auto sm:h-9 sm:px-3.5 rounded-full text-xs font-medium inline-flex items-center justify-center gap-1.5 editorial-subtle cursor-pointer hover:opacity-85 transition-opacity"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>书库管理</span>
+            <Settings2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">书库管理</span>
           </button>
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="h-9 px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98]"
+            aria-label="添加书本"
+            className="w-9 h-9 sm:w-auto sm:h-9 sm:px-4 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-transform active:scale-[0.98]"
             style={{ backgroundColor: 'var(--accent-gold-bright)', color: 'var(--text-on-gold)' }}
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
-            <span>添加书本</span>
+            <span className="hidden sm:inline">添加书本</span>
           </button>
         </div>
       </header>
 
-      {/* 顶部紧凑「继续阅读」条 */}
-      {continueBook && continueAction && (
-        <section
-          className="editorial-card px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
-          aria-label="继续阅读"
-        >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <BookCover book={continueBook} customTopics={state.customTopics} size="sm" className="w-9 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider shrink-0" style={{ color: 'var(--accent-gold)' }}>
-                  继续阅读
-                </span>
-                <span className="font-editorial text-sm sm:text-[15px] font-semibold truncate">
-                  {continueBook.title}
-                </span>
-              </div>
-              <div className="flex items-center gap-2 text-[11px] font-mono-num" style={{ color: 'var(--text-tertiary)' }}>
-                <div className="h-1.5 flex-1 max-w-[160px] rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-                  <div
-                    className="h-full rounded-full"
-                    style={{ width: `${Math.max(4, continueBook.progressPercent)}%`, backgroundColor: 'var(--accent-gold-bright)' }}
-                  />
-                </div>
-                <span>
-                  {continueResume?.currentPage ? `第 ${continueResume.currentPage} 页 · ` : ''}
-                  {continueBook.progressPercent}%
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {continueAudio && (
-              <button
-                type="button"
-                onClick={() => toggleAudio(continueAudio)}
-                aria-label={isContinueAudioPlaying ? '暂停配套音频' : '播放配套音频'}
-                className="w-8 h-8 rounded-full inline-flex items-center justify-center cursor-pointer"
-                style={
-                  isContinueAudioPlaying
-                    ? { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
-                    : { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
-                }
-              >
-                {isContinueAudioPlaying ? <Pause className="w-3.5 h-3.5" /> : <Headphones className="w-3.5 h-3.5" />}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (continueAction.opensReader) onOpenReader(continueBook.id);
-                else handleSelectBook(continueBook);
-              }}
-              className="px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
-              style={{ backgroundColor: 'var(--accent-gold-bright)', color: 'var(--text-on-gold)' }}
-            >
-              <Play className="w-3 h-3" aria-hidden="true" />
-              <span>{continueAction.shortLabel}</span>
-            </button>
-          </div>
-        </section>
-      )}
-
       {/* 搜索、排序与视图切换工具栏 */}
       <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1 min-w-0">
             <Search
               className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
               style={{ color: 'var(--text-tertiary)' }}
@@ -813,8 +749,8 @@ export function LibraryView({
                   containerRef.current?.focus({ preventScroll: true });
                 }
               }}
-              placeholder="搜书名、作者、系列或中文主题（空格多词 AND）..."
-              className="w-full h-10 pl-10 pr-14 rounded-2xl text-sm editorial-subtle focus:outline-none"
+              placeholder="搜书名、作者、系列或主题…"
+              className="w-full min-h-[40px] pl-10 pr-10 rounded-xl text-[13.5px] sm:text-sm editorial-subtle focus:outline-none"
             />
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {query ? (
@@ -838,76 +774,92 @@ export function LibraryView({
             </div>
           </div>
 
-          <label className="relative inline-flex items-center shrink-0">
-            <ArrowUpDown
-              className="w-3.5 h-3.5 absolute left-3 pointer-events-none"
-              style={{ color: 'var(--text-tertiary)' }}
-              aria-hidden="true"
-            />
-            <select
-              aria-label="排序方式"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as LibrarySortKey)}
-              className="h-10 pl-8 pr-3 rounded-2xl text-xs font-medium editorial-subtle focus:outline-none cursor-pointer"
-            >
-              {LIBRARY_SORT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+            {/* 跨平台 pixel-perfect 居中排序控件：视觉层绝对居中，透明原生 select 保留完整无障碍与系统滚轮 */}
+            <div className="relative inline-flex items-center shrink-0 rounded-xl focus-within:ring-2 focus-within:ring-[var(--accent-ocean)] focus-within:ring-offset-1">
+              <div
+                aria-hidden="true"
+                className="min-h-[38px] sm:min-h-[40px] px-3 rounded-xl text-xs font-medium editorial-subtle inline-flex items-center gap-1.5 whitespace-nowrap pointer-events-none"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-tertiary)' }} />
+                <span>{LIBRARY_SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label ?? '智能推荐'}</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-tertiary)' }} />
+              </div>
+              <select
+                aria-label="排序方式"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as LibrarySortKey)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              >
+                {LIBRARY_SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="inline-flex items-center p-1 rounded-2xl editorial-subtle shrink-0">
-            <button
-              type="button"
-              onClick={() => setSubView('series')}
-              aria-pressed={subView === 'series'}
-              title="按系列折叠视图"
-              className="h-8 px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-              style={
-                subView === 'series'
-                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-                  : { color: 'var(--text-tertiary)' }
-              }
-            >
-              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">系列</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubView('books')}
-              aria-pressed={subView === 'books'}
-              title="按行动平铺视图"
-              className="h-8 px-2.5 rounded-xl text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
-              style={
-                subView === 'books'
-                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-                  : { color: 'var(--text-tertiary)' }
-              }
-            >
-              <List className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">平铺</span>
-            </button>
+            <div className="inline-flex items-center p-1 rounded-xl editorial-subtle shrink-0">
+              <button
+                type="button"
+                onClick={() => setSubView('series')}
+                aria-pressed={subView === 'series'}
+                title="按系列折叠视图"
+                className="min-h-[30px] sm:min-h-[32px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-all"
+                style={
+                  subView === 'series'
+                    ? {
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
+                      }
+                    : { color: 'var(--text-tertiary)' }
+                }
+              >
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>系列</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubView('books')}
+                aria-pressed={subView === 'books'}
+                title="按行动平铺视图"
+                className="min-h-[30px] sm:min-h-[32px] px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-all"
+                style={
+                  subView === 'books'
+                    ? {
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.08)',
+                      }
+                    : { color: 'var(--text-tertiary)' }
+                }
+              >
+                <List className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>平铺</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* 快筛胶囊栏（数字与点击结果 100% 一致） */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        {/* 快筛胶囊栏（精选高频 5 项，390px 手机一屏全览不截断；「可直读 PDF」保留于筛选弹窗） */}
+        <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => {
               setFilters(resetAllFilters());
               setQuery('');
             }}
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+            className="shrink-0 min-h-[32px] px-2.5 sm:px-3 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 transition-all"
             style={
               allQuickActive
                 ? { backgroundColor: 'var(--text-primary)', color: 'var(--bg-surface)' }
                 : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }
             }
           >
-            全部 {state.books.length}
+            <span>全部</span>
+            <span className="tabular-nums opacity-75 text-[11px]">{state.books.length}</span>
           </button>
 
           <button
@@ -915,14 +867,19 @@ export function LibraryView({
             onClick={() =>
               setFilters((p) => ({ ...p, status: p.status === 'reading' ? 'all' : 'reading' }))
             }
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
+            className="shrink-0 min-h-[32px] px-2.5 sm:px-3 rounded-full text-xs font-medium cursor-pointer inline-flex items-center gap-1 transition-all"
             style={
               filters.status === 'reading'
-                ? { backgroundColor: 'var(--accent-gold-soft)', color: 'var(--accent-gold)' }
+                ? {
+                    backgroundColor: 'var(--accent-gold-soft)',
+                    color: 'var(--accent-gold)',
+                    boxShadow: 'inset 0 0 0 1px var(--accent-gold)',
+                  }
                 : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }
             }
           >
-            在读 {quickCounts.reading}
+            <span>在读</span>
+            <span className="tabular-nums opacity-75 text-[11px]">{quickCounts.reading}</span>
           </button>
 
           <button
@@ -930,59 +887,123 @@ export function LibraryView({
             onClick={() =>
               setFilters((p) => ({ ...p, match: p.match === 'sweet' ? 'all' : 'sweet' }))
             }
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
+            className="shrink-0 min-h-[32px] px-2.5 sm:px-3 rounded-full text-xs font-medium cursor-pointer inline-flex items-center gap-1 transition-all"
             style={
               filters.match === 'sweet'
-                ? { backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' }
+                ? {
+                    backgroundColor: 'var(--accent-emerald-soft)',
+                    color: 'var(--accent-emerald)',
+                    boxShadow: 'inset 0 0 0 1px var(--accent-emerald)',
+                  }
                 : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }
             }
           >
-            适合我 {quickCounts.sweet}
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setFilters((p) => ({ ...p, availability: p.availability === 'local' ? 'all' : 'local' }))
-            }
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer"
-            style={
-              filters.availability === 'local'
-                ? { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
-                : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }
-            }
-          >
-            可直读 PDF {quickCounts.readablePdf}
+            <span>适合我</span>
+            <span className="tabular-nums opacity-75 text-[11px]">{quickCounts.sweet}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setFilters((p) => ({ ...p, hasAudio: !p.hasAudio }))}
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+            className="shrink-0 min-h-[32px] px-2.5 sm:px-3 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-all"
             style={
               filters.hasAudio
-                ? { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
+                ? {
+                    backgroundColor: 'var(--accent-ocean-soft)',
+                    color: 'var(--accent-ocean)',
+                    boxShadow: 'inset 0 0 0 1px var(--accent-ocean)',
+                  }
                 : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-secondary)' }
             }
           >
-            <Headphones className="w-3 h-3" aria-hidden="true" />
-            <span>含音频 {quickCounts.hasAudio}</span>
+            <Headphones className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>
+              <span className="hidden sm:inline">含</span>音频
+            </span>
+            <span className="tabular-nums opacity-75 text-[11px]">{quickCounts.hasAudio}</span>
           </button>
 
           <button
             type="button"
             onClick={openFilterDialog}
-            className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer editorial-subtle"
-            style={{ color: activeFilterCount > 0 ? 'var(--accent-ocean)' : 'var(--text-secondary)' }}
+            className="shrink-0 min-h-[32px] px-2.5 sm:px-3 rounded-full text-xs font-medium inline-flex items-center gap-1 cursor-pointer editorial-subtle transition-all"
+            style={
+              activeFilterCount > 0
+                ? { color: 'var(--accent-ocean)', borderColor: 'var(--accent-ocean-ring)' }
+                : { color: 'var(--text-secondary)' }
+            }
           >
-            <SlidersHorizontal className="w-3 h-3" aria-hidden="true" />
-            <span>筛选{activeFilterCount > 0 ? ` ${activeFilterCount}` : ''}</span>
+            <SlidersHorizontal className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>筛选</span>
+            {activeFilterCount > 0 && (
+              <span className="tabular-nums text-[11px] font-semibold">{activeFilterCount}</span>
+            )}
           </button>
         </div>
 
+        {/* 仅在搜索或筛选激活时按需显示紧凑续读条，避免默认首屏重复展示正在读书 */}
+        {continueBook && continueAction && (query.trim() || activeFilterCount > 0) && (
+          <section
+            className="rounded-2xl border px-3.5 py-2 flex items-center justify-between gap-2.5"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+            }}
+            aria-label="继续阅读"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <BookCover book={continueBook} customTopics={state.customTopics} size="sm" className="w-7 shrink-0" />
+              <div className="min-w-0 flex-1 flex items-center gap-2">
+                <span className="text-[11px] font-semibold shrink-0" style={{ color: 'var(--accent-gold)' }}>
+                  续读
+                </span>
+                <span className="font-editorial text-[13.5px] font-semibold truncate">
+                  {continueBook.title}
+                </span>
+                <span
+                  className="hidden sm:inline shrink-0 text-[11px] font-mono-num"
+                  style={{ color: 'var(--text-tertiary)' }}
+                >
+                  {continueResume?.currentPage ? `第${continueResume.currentPage}页 · ` : ''}
+                  {continueBook.progressPercent}%
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {continueAudio && (
+                <button
+                  type="button"
+                  onClick={() => toggleAudio(continueAudio)}
+                  aria-label={isContinueAudioPlaying ? '暂停配套音频' : '播放配套音频'}
+                  className="w-7 h-7 rounded-full inline-flex items-center justify-center cursor-pointer"
+                  style={
+                    isContinueAudioPlaying
+                      ? { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
+                      : { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
+                  }
+                >
+                  {isContinueAudioPlaying ? <Pause className="w-3 h-3" /> : <Headphones className="w-3 h-3" />}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (continueAction.opensReader) onOpenReader(continueBook.id);
+                  else handleSelectBook(continueBook);
+                }}
+                className="min-h-[28px] px-3 rounded-full text-xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                style={{ backgroundColor: 'var(--accent-gold-bright)', color: 'var(--text-on-gold)' }}
+              >
+                <Play className="w-3 h-3" aria-hidden="true" />
+                <span>{continueAction.shortLabel}</span>
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* 已选条件 Chips（可单项取消或一键清空） */}
         {activeChips.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span style={{ color: 'var(--text-tertiary)' }}>已选：</span>
             {activeChips.map((chip) => (
               <button
@@ -1011,9 +1032,9 @@ export function LibraryView({
         )}
       </div>
 
-      {/* 主体两栏工作区 */}
+      {/* 主体两栏工作区：宽列表 + 固定舒适详情栏 */}
       {filteredBooks.length === 0 ? (
-        <div className="editorial-card p-12 text-center space-y-3">
+        <div className="apple-grouped-card p-12 text-center space-y-3">
           <BookOpen className="w-9 h-9 mx-auto opacity-30" aria-hidden="true" />
           <p className="text-sm font-semibold">没有找到符合当前条件的书籍</p>
           <button
@@ -1028,41 +1049,40 @@ export function LibraryView({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* 左侧：系列 / 平铺列表 */}
-          <div className="lg:col-span-7 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_390px] gap-6 items-start">
+          {/* 左侧：Apple Inset Grouped 系列 / 平铺列表 */}
+          <div className="library-list-container min-w-0 space-y-4">
             {subView === 'series' ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style={{ color: 'var(--text-tertiary)' }}>
-                  <span>
+                <div className="flex items-center justify-between gap-2 text-xs px-1" style={{ color: 'var(--text-tertiary)' }}>
+                  <span className="font-mono-num">
                     共 {filteredBooks.length} 本 · {seriesGrouped.seriesGroups.length} 个系列
                   </span>
-                  <div className="flex items-center gap-3">
-                    <span className="hidden lg:inline font-mono-num">键盘 / 搜 · ↑↓ 切 · Enter 读 · e 编</span>
-                    {seriesGrouped.seriesGroups.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={toggleAllSeriesGroups}
-                        className="font-medium cursor-pointer hover:underline"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {allVisibleSeriesExpanded ? '全部收起' : '全部展开'}
-                      </button>
-                    )}
-                  </div>
+                  {seriesGrouped.seriesGroups.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={toggleAllSeriesGroups}
+                      className="font-medium cursor-pointer hover:underline"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {allVisibleSeriesExpanded ? '全部收起' : '全部展开'}
+                    </button>
+                  )}
                 </div>
 
                 {seriesGrouped.reading.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold px-1" style={{ color: 'var(--accent-gold)' }}>
-                      在读中 ({seriesGrouped.reading.length})
+                  <section className="space-y-2">
+                    <h2 className="text-xs font-semibold px-1" style={{ color: 'var(--accent-gold)' }}>
+                      正在阅读 · {seriesGrouped.reading.length}
+                    </h2>
+                    <div className="apple-grouped-card apple-grouped-list">
+                      {seriesGrouped.reading.map((b) => renderRow(b, false))}
                     </div>
-                    <div className="space-y-2">{seriesGrouped.reading.map((b) => renderRow(b, false))}</div>
-                  </div>
+                  </section>
                 )}
 
                 {seriesGrouped.seriesGroups.length > 0 && (
-                  <div className="space-y-2.5">
+                  <div className="space-y-3">
                     {seriesGrouped.seriesGroups.map((group) => (
                       <LibrarySeriesCard
                         key={group.series}
@@ -1083,112 +1103,144 @@ export function LibraryView({
                 {seriesGrouped.done.length > 0 && (
                   <details
                     open={filters.status === 'done'}
-                    className="lexi-details group rounded-2xl border overflow-hidden"
-                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    className="lexi-details group apple-grouped-card"
                   >
-                    <summary className="px-4 py-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    <summary className="px-4 py-3.5 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       <span className="inline-flex items-center gap-1.5">
                         <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
-                        <span>已读完归档 ({seriesGrouped.done.length} 本)</span>
+                        <span>已读完归档 · {seriesGrouped.done.length} 本</span>
                       </span>
-                      <span style={{ color: 'var(--text-tertiary)' }}>展开回味、重读或放回</span>
+                      <span style={{ color: 'var(--text-tertiary)' }}>展开回味或重读</span>
                     </summary>
-                    <div className="px-3 pb-3 space-y-2">{seriesGrouped.done.map((b) => renderRow(b, false))}</div>
+                    <div className="border-t apple-grouped-list" style={{ borderColor: 'var(--border-hairline)' }}>
+                      {seriesGrouped.done.map((b) => renderRow(b, false))}
+                    </div>
                   </details>
                 )}
 
                 {seriesGrouped.dropped.length > 0 && (
                   <details
                     open={filters.status === 'dropped'}
-                    className="lexi-details group rounded-2xl border overflow-hidden"
-                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    className="lexi-details group apple-grouped-card"
                   >
-                    <summary className="px-4 py-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    <summary className="px-4 py-3.5 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       <span className="inline-flex items-center gap-1.5">
                         <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
-                        <span>已无罪放下 ({seriesGrouped.dropped.length} 本)</span>
+                        <span>已无罪放下 · {seriesGrouped.dropped.length} 本</span>
                       </span>
                       <span style={{ color: 'var(--text-tertiary)' }}>随时可重新捡起</span>
                     </summary>
-                    <div className="px-3 pb-3 space-y-2">{seriesGrouped.dropped.map((b) => renderRow(b, false))}</div>
+                    <div className="border-t apple-grouped-list" style={{ borderColor: 'var(--border-hairline)' }}>
+                      {seriesGrouped.dropped.map((b) => renderRow(b, false))}
+                    </div>
                   </details>
                 )}
               </>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs px-1" style={{ color: 'var(--text-tertiary)' }}>
-                  <span>共 {filteredBooks.length} 本书 · 按行动优先级分组</span>
-                  <span className="hidden lg:inline font-mono-num">键盘 / 搜 · ↑↓/jk 切 · Enter 读 · e 编</span>
+                <div className="flex items-center justify-between gap-2 text-xs px-1" style={{ color: 'var(--text-tertiary)' }}>
+                  <span className="font-mono-num">共 {filteredBooks.length} 本书 · 按行动优先级分组</span>
                 </div>
 
                 {grouped.reading.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold px-1" style={{ color: 'var(--accent-gold)' }}>
-                      在读中 ({grouped.reading.length})
+                  <section className="space-y-2">
+                    <h2 className="text-xs font-semibold px-1" style={{ color: 'var(--accent-gold)' }}>
+                      正在阅读 · {grouped.reading.length}
+                    </h2>
+                    <div className="apple-grouped-card apple-grouped-list">
+                      {grouped.reading.map((b) => renderRow(b, false))}
                     </div>
-                    <div className="space-y-2">{grouped.reading.map((b) => renderRow(b, false))}</div>
-                  </div>
+                  </section>
                 )}
 
                 {grouped.readyToRead.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold px-1" style={{ color: 'var(--accent-emerald)' }}>
-                      随时可读 · 待读 ({grouped.readyToRead.length})
+                  <section className="space-y-2">
+                    <h2 className="text-xs font-semibold px-1" style={{ color: 'var(--accent-emerald)' }}>
+                      随时可读 · 待读 {grouped.readyToRead.length}
+                    </h2>
+                    <div className="apple-grouped-card apple-grouped-list">
+                      {grouped.readyToRead.map((b) => renderRow(b, false))}
                     </div>
-                    <div className="space-y-2">{grouped.readyToRead.map((b) => renderRow(b, false))}</div>
-                  </div>
+                  </section>
                 )}
 
                 {grouped.explore.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="text-xs font-semibold px-1" style={{ color: 'var(--text-secondary)' }}>
-                      待补充文件书单 ({grouped.explore.length})
+                  <section className="space-y-2">
+                    <h2 className="text-xs font-semibold px-1" style={{ color: 'var(--text-secondary)' }}>
+                      待补充文件书单 · {grouped.explore.length}
+                    </h2>
+                    <div className="apple-grouped-card apple-grouped-list">
+                      {grouped.explore.map((b) => renderRow(b, false))}
                     </div>
-                    <div className="space-y-2">{grouped.explore.map((b) => renderRow(b, false))}</div>
-                  </div>
+                  </section>
                 )}
 
                 {grouped.done.length > 0 && (
                   <details
                     open={filters.status === 'done'}
-                    className="lexi-details group rounded-2xl border overflow-hidden"
-                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    className="lexi-details group apple-grouped-card"
                   >
-                    <summary className="px-4 py-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    <summary className="px-4 py-3.5 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       <span className="inline-flex items-center gap-1.5">
                         <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
-                        <span>已读完归档 ({grouped.done.length} 本)</span>
+                        <span>已读完归档 · {grouped.done.length} 本</span>
                       </span>
-                      <span style={{ color: 'var(--text-tertiary)' }}>展开回味、重读或放回</span>
+                      <span style={{ color: 'var(--text-tertiary)' }}>展开回味或重读</span>
                     </summary>
-                    <div className="px-3 pb-3 space-y-2">{grouped.done.map((b) => renderRow(b, false))}</div>
+                    <div className="border-t apple-grouped-list" style={{ borderColor: 'var(--border-hairline)' }}>
+                      {grouped.done.map((b) => renderRow(b, false))}
+                    </div>
                   </details>
                 )}
 
                 {grouped.dropped.length > 0 && (
                   <details
                     open={filters.status === 'dropped'}
-                    className="lexi-details group rounded-2xl border overflow-hidden"
-                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface)' }}
+                    className="lexi-details group apple-grouped-card"
                   >
-                    <summary className="px-4 py-3 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                    <summary className="px-4 py-3.5 flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                       <span className="inline-flex items-center gap-1.5">
                         <ChevronDown className="w-4 h-4 transition-transform group-open:rotate-180" />
-                        <span>已无罪放下 ({grouped.dropped.length} 本)</span>
+                        <span>已无罪放下 · {grouped.dropped.length} 本</span>
                       </span>
                       <span style={{ color: 'var(--text-tertiary)' }}>随时可重新捡起</span>
                     </summary>
-                    <div className="px-3 pb-3 space-y-2">{grouped.dropped.map((b) => renderRow(b, false))}</div>
+                    <div className="border-t apple-grouped-list" style={{ borderColor: 'var(--border-hairline)' }}>
+                      {grouped.dropped.map((b) => renderRow(b, false))}
+                    </div>
                   </details>
                 )}
               </>
             )}
+
+            {/* 桌面端底部安静快捷键提示条 */}
+            <div
+              className="hidden lg:flex items-center justify-center gap-4 pt-2 text-[11px]"
+              style={{ color: 'var(--text-tertiary)' }}
+            >
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded font-mono-num editorial-subtle">/</kbd>
+                <span>搜索</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded font-mono-num editorial-subtle">↑↓</kbd>
+                <span>切换</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded font-mono-num editorial-subtle">Enter</kbd>
+                <span>打开阅读</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 rounded font-mono-num editorial-subtle">e</kbd>
+                <span>编辑信息</span>
+              </span>
+            </div>
           </div>
 
-          {/* 右侧：桌面端常驻粘性详情预览工作区 */}
-          <aside className="hidden lg:block lg:col-span-5 sticky top-6">
+          {/* 右侧：桌面端常驻粘性详情预览工作区（独立内部滚动） */}
+          <aside className="hidden lg:block sticky top-6">
             {selectedBook && (
-              <div className="editorial-card natgeo-frame p-5">
+              <div className="editorial-card natgeo-frame max-h-[calc(100dvh-3rem)] overflow-y-auto detail-scroll-pane p-5">
                 <BookDetailContent
                   book={selectedBook}
                   customTopics={state.customTopics}

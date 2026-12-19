@@ -11,7 +11,7 @@
   --bg-canvas: #f7f5f0;
   --bg-surface: #ffffff;
   --bg-subtle: #efece4;
-  --bg-elevated: rgba(247, 245, 240, 0.84);
+  --bg-elevated: rgba(247, 245, 240, 0.90);
   --bg-hero-tint: linear-gradient(135deg, rgba(234, 179, 8, 0.08) 0%, rgba(2, 132, 199, 0.05) 100%);
   --bg-ambient-glow:
     radial-gradient(ellipse 85% 42% at 50% -8%, rgba(234, 179, 8, 0.065), transparent 64%),
@@ -19,17 +19,17 @@
 
   --text-primary: #1c1c1e;
   --text-secondary: #56544e;
-  --text-tertiary: #84817a;
+  --text-tertiary: #636059;
   --text-on-accent: #ffffff;
   --text-on-gold: #1c1917;
 
-  --border-hairline: rgba(28, 28, 30, 0.068);
-  --border-strong: rgba(28, 28, 30, 0.14);
+  --border-hairline: rgba(28, 28, 30, 0.09);
+  --border-strong: rgba(28, 28, 30, 0.16);
 
   /* Editorial NatGeo Gold & Deep Ocean Blue */
-  --accent-gold: #c98f06;
+  --accent-gold: #9a6700;
   --accent-gold-bright: #eab308;
-  --accent-gold-soft: rgba(234, 179, 8, 0.14);
+  --accent-gold-soft: rgba(234, 179, 8, 0.16);
 
   --accent-ocean: #0369a1;
   --accent-ocean-bright: #0284c7;
@@ -94,7 +94,7 @@
     --bg-canvas: #111214;
     --bg-surface: #1a1b1f;
     --bg-subtle: #23252b;
-    --bg-elevated: rgba(17, 18, 20, 0.84);
+    --bg-elevated: rgba(17, 18, 20, 0.90);
     --bg-hero-tint: linear-gradient(135deg, rgba(250, 204, 21, 0.08) 0%, rgba(56, 189, 248, 0.07) 100%);
     --bg-ambient-glow:
       radial-gradient(ellipse 85% 42% at 50% -8%, rgba(56, 189, 248, 0.06), transparent 64%),
@@ -102,12 +102,12 @@
 
     --text-primary: #eceae4;
     --text-secondary: #a8a59e;
-    --text-tertiary: #7c7a74;
+    --text-tertiary: #9b9890;
     --text-on-accent: #0f172a;
     --text-on-gold: #18181b;
 
-    --border-hairline: rgba(255, 255, 255, 0.075);
-    --border-strong: rgba(255, 255, 255, 0.15);
+    --border-hairline: rgba(255, 255, 255, 0.10);
+    --border-strong: rgba(255, 255, 255, 0.18);
 
     --accent-gold: #facc15;
     --accent-gold-bright: #eab308;
@@ -150,7 +150,7 @@
   --bg-canvas: #111214;
   --bg-surface: #1a1b1f;
   --bg-subtle: #23252b;
-  --bg-elevated: rgba(17, 18, 20, 0.84);
+  --bg-elevated: rgba(17, 18, 20, 0.90);
   --bg-hero-tint: linear-gradient(135deg, rgba(250, 204, 21, 0.08) 0%, rgba(56, 189, 248, 0.07) 100%);
   --bg-ambient-glow:
     radial-gradient(ellipse 85% 42% at 50% -8%, rgba(56, 189, 248, 0.06), transparent 64%),
@@ -158,12 +158,12 @@
 
   --text-primary: #eceae4;
   --text-secondary: #a8a59e;
-  --text-tertiary: #7c7a74;
+  --text-tertiary: #9b9890;
   --text-on-accent: #0f172a;
   --text-on-gold: #18181b;
 
-  --border-hairline: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.15);
+  --border-hairline: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
 
   --accent-gold: #facc15;
   --accent-gold-bright: #eab308;
@@ -648,7 +648,55 @@ details.lexi-details:not([open])::details-content {
 /* Defer rendering for off-screen library list rows */
 .library-book-item {
   content-visibility: auto;
-  contain-intrinsic-size: auto none auto 88px;
+  contain-intrinsic-size: auto none auto 84px;
+}
+
+/* Apple Inset Grouped list & size-aware library container */
+.library-list-container {
+  container-type: inline-size;
+}
+
+.apple-grouped-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.apple-grouped-list > .library-book-item + .library-book-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: 68px;
+  inset-inline-end: 12px;
+  height: 1px;
+  background-color: var(--border-hairline);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .apple-grouped-list > .library-book-item + .library-book-item::before {
+    inset-inline-start: 76px;
+    inset-inline-end: 16px;
+  }
+}
+
+.editorial-prose {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.detail-scroll-pane {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+@media (forced-colors: active) {
+  .library-book-item[data-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /* Safe area padding for mobile bottom bar */

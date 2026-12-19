@@ -346,11 +346,13 @@ export function NavShell({
 
       {/* 右侧宽敞主工作画布 */}
       <main
-        className={`flex-1 min-w-0 px-4 sm:px-6 lg:px-10 pt-5 md:pt-8 ${
+        className={`flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-4 md:pt-8 ${
           miniAudioTrack ? 'pb-44' : 'pb-28'
         } md:pb-14`}
       >
-        <div className="max-w-5xl mx-auto">{children}</div>
+        <div className={activeTab === 'library' ? 'max-w-[1240px] mx-auto' : 'max-w-5xl mx-auto'}>
+          {children}
+        </div>
       </main>
 
       {/* 移动端：毛玻璃底部 4 栏导航 + 柔光琥珀金胶囊指示器 */}

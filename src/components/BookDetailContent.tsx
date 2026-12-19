@@ -388,9 +388,9 @@ export function BookDetailContent({
                   </span>
                 );
               })}
-              {book.recommendedFormat && (
+              {book.recommendedFormat && !availability.localPdf && (
                 <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-mono-num editorial-subtle"
+                  className="px-2 py-0.5 rounded-full text-[11px] font-mono-num editorial-subtle"
                   style={{ color: 'var(--text-tertiary)' }}
                 >
                   {book.recommendedFormat}
@@ -398,7 +398,7 @@ export function BookDetailContent({
               )}
               {availability.localPdf ? (
                 <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
                   style={{ backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' }}
                 >
                   <BookOpenCheck className="w-3 h-3" aria-hidden="true" />
@@ -410,37 +410,13 @@ export function BookDetailContent({
                 </span>
               ) : availability.owned ? (
                 <span
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
                   style={{ backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }}
                 >
                   <FolderCheck className="w-3 h-3" aria-hidden="true" />
                   我已有文件
                 </span>
               ) : null}
-              {audioTrack && (
-                <button
-                  type="button"
-                  onClick={() => toggleAudio(audioTrack)}
-                  className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-transform active:scale-95"
-                  style={
-                    isThisAudioPlaying
-                      ? { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
-                      : { backgroundColor: 'var(--accent-ocean-soft)', color: 'var(--accent-ocean)' }
-                  }
-                  title={isThisAudioPlaying ? '点击暂停配套音频' : '点击直接试听配套音频'}
-                >
-                  {isThisAudioPlaying ? (
-                    <Pause className="w-3 h-3" aria-hidden="true" />
-                  ) : (
-                    <Play className="w-3 h-3" aria-hidden="true" />
-                  )}
-                  <Headphones className="w-3 h-3" aria-hidden="true" />
-                  <span>
-                    {isThisAudioPlaying ? '暂停音频' : '试听音频'}
-                    {audioTrack.durationSec ? ` ${formatDurationClock(audioTrack.durationSec)}` : ''}
-                  </span>
-                </button>
-              )}
             </div>
           </div>
         </div>
@@ -454,7 +430,7 @@ export function BookDetailContent({
             <div className="text-sm sm:text-base font-editorial font-semibold leading-none">
               <LexileBadge book={book} />
             </div>
-            <div className="mt-1 text-[10px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+            <div className="mt-1 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
               蓝思值
             </div>
           </div>
@@ -462,7 +438,7 @@ export function BookDetailContent({
             <div className="text-sm sm:text-base font-editorial font-semibold tabular-nums leading-none">
               {book.estimatedWords.toLocaleString('en-US')}
             </div>
-            <div className="mt-1 text-[10px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+            <div className="mt-1 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
               预估词数
             </div>
           </div>
@@ -478,7 +454,7 @@ export function BookDetailContent({
                     ? '已放下'
                     : '待读'}
             </div>
-            <div className="mt-1 text-[10px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+            <div className="mt-1 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
               阅读状态
             </div>
           </div>
@@ -486,13 +462,13 @@ export function BookDetailContent({
       </div>
 
       {book.highlightZh && (
-        <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+        <p className="text-[13.5px] sm:text-sm editorial-prose" style={{ color: 'var(--text-secondary)' }}>
           {book.highlightZh}
         </p>
       )}
 
       {book.lexilePrefix && (
-        <div className="px-3 py-2 rounded-xl editorial-subtle text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+        <div className="px-3 py-2 rounded-xl editorial-subtle text-xs editorial-prose" style={{ color: 'var(--text-secondary)' }}>
           <span className="font-mono-num font-semibold" style={{ color: 'var(--accent-ocean)' }}>
             {LEXILE_PREFIX_META[book.lexilePrefix].code} 标签说明：
           </span>
@@ -502,7 +478,7 @@ export function BookDetailContent({
 
       {book.lexile !== null && book.lexileSource === 'estimated' && (
         <div
-          className="px-3 py-2 rounded-xl text-[11px] leading-relaxed"
+          className="px-3 py-2 rounded-xl text-xs editorial-prose"
           style={{ backgroundColor: 'var(--accent-amber-soft)', color: 'var(--text-secondary)' }}
         >
           <span className="font-semibold" style={{ color: 'var(--accent-amber)' }}>
@@ -515,7 +491,7 @@ export function BookDetailContent({
       {/* 可读性体感预期提示 */}
       {readability && (
         <div
-          className="px-3 py-2.5 rounded-2xl text-xs leading-relaxed space-y-0.5"
+          className="px-3.5 py-3 rounded-2xl text-[13px] editorial-prose space-y-1"
           style={{ backgroundColor: MATCH_BOX_STYLE[readability.level].bg }}
         >
           <div className="font-semibold" style={{ color: MATCH_BOX_STYLE[readability.level].color }}>
@@ -525,36 +501,83 @@ export function BookDetailContent({
         </div>
       )}
 
-      {/* 阅读状态与词量胶囊（已清理重复的主题标签） */}
-      {book.status !== 'want' && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {book.status === 'reading' && (
-            <span
-              className="px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-semibold"
-              style={{ backgroundColor: 'var(--accent-gold-soft)', color: 'var(--accent-gold)' }}
-            >
-              {isRereading ? `第 ${completedCount + 1} 遍在读` : '在读'} {book.progressPercent}% (
-              {getEffectiveBookWords(book).toLocaleString('en-US')} 词)
+      {/* 阅读进度细条（替代重复的在读胶囊）/ 完读或放下状态 */}
+      {book.status === 'reading' && (
+        <div className="space-y-1.5 px-0.5">
+          <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.max(3, book.progressPercent)}%`,
+                backgroundColor: 'var(--accent-gold-bright)',
+              }}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs font-mono-num" style={{ color: 'var(--text-tertiary)' }}>
+            <span>
+              {isRereading ? `第 ${completedCount + 1} 遍 · ` : ''}
+              {book.progressPercent}% · 已计 {getEffectiveBookWords(book).toLocaleString('en-US')} 词
             </span>
-          )}
-          {book.status === 'done' && (
-            <span
-              className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-              style={{ backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' }}
-            >
-              {completedCount > 1 ? `已读 ${completedCount} 遍` : '已读完'}
-              {book.finishedAt ? ` · ${book.finishedAt}` : ''}
-            </span>
-          )}
-          {book.status === 'dropped' && (
-            <span
-              className="px-2.5 py-0.5 rounded-full text-[11px] font-medium editorial-subtle"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              已无罪放下{book.progressPercent > 0 ? ` · 已记入 ${book.progressPercent}% 词量` : ''}
-            </span>
-          )}
+            {resume.currentPage && (
+              <span style={{ color: 'var(--accent-ocean)' }}>上次读到第 {resume.currentPage} 页</span>
+            )}
+          </div>
         </div>
+      )}
+      {book.status === 'done' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="px-2.5 py-1 rounded-full text-xs font-semibold"
+            style={{ backgroundColor: 'var(--accent-emerald-soft)', color: 'var(--accent-emerald)' }}
+          >
+            {completedCount > 1 ? `已读 ${completedCount} 遍` : '已读完'}
+            {book.finishedAt ? ` · ${book.finishedAt}` : ''}
+          </span>
+        </div>
+      )}
+      {book.status === 'dropped' && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className="px-2.5 py-1 rounded-full text-xs font-medium editorial-subtle"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            已无罪放下{book.progressPercent > 0 ? ` · 已记入 ${book.progressPercent}% 词量` : ''}
+          </span>
+        </div>
+      )}
+
+      {/* 独立可点击音频试听条（与头部静态属性标签清晰分离） */}
+      {audioTrack && (
+        <button
+          type="button"
+          onClick={() => toggleAudio(audioTrack)}
+          className="w-full min-h-[40px] px-3.5 rounded-2xl text-xs sm:text-[13px] font-semibold flex items-center justify-between gap-2 cursor-pointer transition-all active:scale-[0.99]"
+          style={
+            isThisAudioPlaying
+              ? { backgroundColor: 'var(--accent-ocean)', color: 'var(--text-on-accent)' }
+              : {
+                  backgroundColor: 'var(--accent-ocean-soft)',
+                  color: 'var(--accent-ocean)',
+                  border: '1px solid color-mix(in oklab, var(--accent-ocean) 18%, transparent)',
+                }
+          }
+          title={isThisAudioPlaying ? '点击暂停配套音频' : '点击直接试听配套音频'}
+        >
+          <span className="inline-flex items-center gap-2">
+            {isThisAudioPlaying ? (
+              <Pause className="w-4 h-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <Play className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <Headphones className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{isThisAudioPlaying ? '暂停配套音频' : '试听配套音频'}</span>
+          </span>
+          {audioTrack.durationSec ? (
+            <span className="font-mono-num text-xs opacity-85">
+              {formatDurationClock(audioTrack.durationSec)}
+            </span>
+          ) : null}
+        </button>
       )}
 
       {/* 主行动按钮区：统一由 resolveBookPrimaryAction 解析，只保留一个主动作 */}
@@ -938,7 +961,7 @@ export function BookDetailContent({
           onChange={(e) => handleNoteChange(e.target.value)}
           onBlur={handleNoteBlur}
           placeholder="随手写一句用英文看懂的科普趣闻（停顿或失焦自动保存）..."
-          className="w-full rounded-2xl p-3 text-xs sm:text-sm focus:outline-none"
+          className="w-full rounded-2xl p-3 text-[13px] sm:text-sm editorial-prose focus:outline-none"
           style={{ backgroundColor: 'var(--bg-subtle)' }}
         />
       </div>

@@ -1,6 +1,20 @@
-# LexiScope（科读镜）
+<div align="center">
 
-个人英文科普可理解输入（i+1）听读决策、内置书库阅读器与复利进度追踪看板。
+# 科读镜 · LexiScope
+
+**个人英文科普可理解输入（i+1）听读决策、内置书库阅读器与复利进度追踪控制台**
+
+[简体中文](./README.md) | [English](./README.en.md)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6.svg)](https://www.typescriptlang.org/)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020.svg)](https://workers.cloudflare.com/)
+[![Live Demo](https://img.shields.io/badge/Live-GitHub%20Pages-2ea44f.svg)](https://zzlnz.github.io/Yourself-library/)
+
+</div>
+
+---
 
 - **前端**：React 19 + TypeScript + Vite 6 + Tailwind CSS v4 + pdfjs-dist v6 + PWA
 - **测试**：Vitest（前端单元测试 + Cloudflare Workers 后端测试）

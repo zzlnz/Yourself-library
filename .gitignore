@@ -15,3 +15,7 @@ dist
 
 # 本地密钥文件（严禁提交）
 Google-key.xlsx
+
+# 本地临时截图与旧分享产物
+/.screenshots/
+/.trae-html-share-packages/

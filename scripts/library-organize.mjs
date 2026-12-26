@@ -15,7 +15,7 @@ import JSZip from 'jszip';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_DIR = path.join(ROOT, '书本文件夹', '国家地理儿童分级读物L0-L3');
-const XLSX_PATH = path.join(ROOT, '国家地理儿童分级读物L0-L3书目核验表_含系列.xlsx');
+const XLSX_PATH = path.join(ROOT, 'docs', 'reference', '国家地理儿童分级读物L0-L3书目核验表_含系列.xlsx');
 const LIBRARY_DIR = path.join(ROOT, 'library');
 const CATALOG_PATH = path.join(ROOT, 'src', 'data', 'libraryCatalog.json');
 const DRY_RUN = process.argv.includes('--dry-run');

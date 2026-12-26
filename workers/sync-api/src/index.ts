@@ -18,9 +18,9 @@
  * - GET  /api/ai/status
  * - POST /api/ai/enrich-books
  */
-import { statesEqual } from '../../../src/lib/accountSync';
-import { mergeLexiScopeStates } from '../../../src/lib/stateMerge';
-import { mergeSeedData } from '../../../src/lib/storage';
+import { statesEqual } from '../../../src/lib/api/accountSync';
+import { mergeLexiScopeStates } from '../../../src/lib/api/stateMerge';
+import { mergeSeedData } from '../../../src/lib/domain/storage';
 import type { LexiScopeState } from '../../../src/types/lexiscope';
 import { handleAiStatus, handleEnrichBooks } from './aiEnrich';
 import {

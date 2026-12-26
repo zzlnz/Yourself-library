@@ -1,4 +1,4 @@
-import { buildLibrarySeedBooks } from '../lib/librarySeed';
+import { buildLibrarySeedBooks } from '../lib/library/librarySeed';
 import type { BookItem, LexilePrefix, RecommendedFormat, Stage, TopicKey } from '../types/lexiscope';
 
 const SEED_TS = 1; // 初始种子基础时间戳，任何用户编辑都会大于此值

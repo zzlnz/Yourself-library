@@ -74,23 +74,28 @@
   --shadow-feature: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 24px 48px -20px rgba(10, 32, 46, 0.55);
 
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-ui: var(--font-sans);
   --font-editorial: "Iowan Old Style", "New York", "Georgia", "Songti SC", "STSong", serif;
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
 
   accent-color: var(--accent-ocean);
+  caret-color: var(--accent-ocean);
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+:root:has(> head > meta[name="color-scheme"][content="dark"]),
+:root[data-theme="dark"] {
   color-scheme: dark;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
+:root:has(> head > meta[name="color-scheme"][content="light"]),
+:root[data-theme="light"] {
   color-scheme: light;
 }
 
 /* Dark graphite study palette — System dark (when not forced light) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg-canvas: #111214;
     --bg-surface: #1a1b1f;
     --bg-subtle: #23252b;
@@ -213,10 +218,67 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+@media (pointer: fine) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
 body {
   background-image: var(--bg-ambient-glow);
   background-repeat: no-repeat;
   min-height: 100dvh;
+}
+
+::selection {
+  background-color: var(--accent-ocean-soft);
+  color: var(--text-primary);
+}
+
+.hero-feature-card ::selection {
+  background-color: rgba(250, 204, 21, 0.32);
+  color: var(--feature-ink);
+}
+
+@layer base {
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  select,
+  option,
+  optgroup {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
+}
+
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] option,
+:root[data-theme="dark"] optgroup {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) select,
+  :root:not([data-theme="light"]) option,
+  :root:not([data-theme="light"]) optgroup {
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="light"] select,
+:root[data-theme="light"] option,
+:root[data-theme="light"] optgroup {
+  color-scheme: light;
 }
 
 .font-editorial {
@@ -242,11 +304,11 @@ body {
 }
 
 .page-title {
-  font-family: var(--font-editorial);
-  font-size: clamp(1.75rem, 2.6vw, 2rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
+  font-family: var(--font-ui);
+  font-size: clamp(1.625rem, 2.4vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.026em;
+  line-height: 1.14;
   text-wrap: balance;
 }
 
@@ -330,7 +392,18 @@ body {
 }
 
 /* Accessible keyboard focus ring */
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+:is(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--accent-ocean);
+  outline-offset: 2px;
+}
+
+:is(input:not([type="range"]), select, textarea):focus-visible {
+  outline: 2px solid var(--accent-ocean);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 3px var(--accent-ocean-ring);
+}
+
+input[type="range"]:focus-visible {
   outline: 2px solid var(--accent-ocean);
   outline-offset: 2px;
 }
@@ -501,6 +574,22 @@ input[type="range"].lexi-range-hero:active::-moz-range-thumb {
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
   box-shadow: var(--shadow-floating);
+}
+
+.feedback-viewport-root {
+  bottom: 1.5rem;
+}
+
+@media (max-width: 767px) {
+  .feedback-viewport-root {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px) + var(--lexi-mini-player-offset, 0px) + 12px);
+  }
+}
+
+@media (min-width: 768px) {
+  .feedback-viewport-root {
+    bottom: 1.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -711,7 +800,7 @@ details.lexi-details:not([open])::details-content {
   --reader-stage-bg: #f2f2f7;
   --reader-text-primary: #1c1c1e;
   --reader-text-secondary: #636366;
-  --reader-text-muted: #8e8e93;
+  --reader-text-muted: #636366;
   --reader-accent: #007aff;
   --reader-accent-soft: rgba(0, 122, 255, 0.12);
   --reader-fill: #f2f2f7;
@@ -1008,8 +1097,26 @@ dialog.pdf-reader-dialog[open] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  dialog.lexi-dialog,
+  dialog.lexi-dialog::backdrop {
+    transition-duration: 0.01ms !important;
+  }
+
   .hint-ping {
-    animation: none;
+    animation: none !important;
     opacity: 0;
   }
 }

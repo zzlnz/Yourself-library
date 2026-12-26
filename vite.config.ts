@@ -6,7 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import {
   LOCAL_SERVICE_HOST,
   LOCAL_SERVICE_PORT,
-} from './src/lib/serviceAddress';
+} from './src/lib/utils/serviceAddress';
+
+const srcDir = decodeURIComponent(new URL('./src', import.meta.url).pathname)
+  .replace(/^\/([A-Za-z]:\/)/, '$1')
+  .replace(/\/$/, '');
 
 const standardServer = {
   host: LOCAL_SERVICE_HOST,
@@ -27,6 +31,11 @@ export default defineConfig(({ mode }) => {
   return {
     // GitHub Pages 项目站点部署在 /<repo>/ 子路径下，由构建时环境变量 VITE_BASE_PATH 注入
     base: normalizeBasePath(env.VITE_BASE_PATH),
+    resolve: {
+      alias: {
+        '@': srcDir,
+      },
+    },
     server: standardServer,
     preview: standardServer,
     // 自定义 PDF worker 使用顶层 await（先补 polyfill 再加载 pdf.worker），需要 ES2022 产物与 ES module worker

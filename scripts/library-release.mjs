@@ -8,7 +8,7 @@
  *
  * 说明：
  * - GitHub Release 附件不支持子目录，这里把 books/、audio/、audio/_extras/ 下文件全部拍平为「文件名」附件；
- *   应用仍按 manifest 相对路径请求，由 workers/library-proxy.js 映射到扁平附件名。
+ *   应用仍按 manifest 相对路径请求，由 workers/library-proxy/src/index.js 映射到扁平附件名。
  * - 正常通过 `npm run library:release -- --tag library-v1 --publish` 调用（会先执行 library:sync）。
  * - 更新书库时换新 tag（如 library-v2）重新发布，并同步更新 Worker 的 LIBRARY_TAG 与 Pages 仓库变量 LIBRARY_BASE_URL（URL 不变时无需改）。
  */
